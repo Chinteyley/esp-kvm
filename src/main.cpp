@@ -150,8 +150,10 @@ static String jsonEscape(const String &in) {
 }
 
 static void handleRoot() {
+  server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("Cache-Control", "no-cache");
-  server.send_P(200, "text/html; charset=utf-8", kWebUiHtml);
+  server.send_P(200, "text/html; charset=utf-8",
+                reinterpret_cast<const char *>(kWebUiHtmlGz), kWebUiHtmlGzLen);
 }
 
 static void handleCaptive() {

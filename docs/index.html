@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ESP-KVM — $4 Pocket Wi-Fi USB Keyboard & Mouse</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root { --bg:#090c10; --panel:#11161d; --bdr:#242c37; --txt:#edf2f7; --muted:#8b97a8; --acc:#3b82f6; --ok:#22c55e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); line-height:1.6; }
+    .wrap { max-width:780px; margin:0 auto; padding:40px 20px 64px; }
+    .hero { text-align:center; padding:24px 0 32px; }
+    .pill { display:inline-block; font-size:12px; font-weight:600; color:#93c5fd; background:rgba(59,130,246,.14); border:1px solid rgba(59,130,246,.35); padding:4px 12px; border-radius:999px; margin-bottom:14px; }
+    h1 { font-size:clamp(30px,5vw,44px); margin:0 0 12px; letter-spacing:-.02em; }
+    .sub { color:var(--muted); font-size:17px; max-width:580px; margin:0 auto 28px; }
+    .flash-box {
+      background:var(--panel); border:1px solid var(--bdr); border-radius:16px; padding:24px;
+      text-align:center; margin-bottom:24px;
+    }
+    esp-web-install-button {
+      --esp-tools-button-color:#2563eb;
+      --esp-tools-button-text-color:#ffffff;
+      --esp-tools-button-border-radius:10px;
+    }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin:24px 0; }
+    .card { background:var(--panel); border:1px solid var(--bdr); border-radius:14px; padding:16px; }
+    .card h3 { margin:0 0 6px; font-size:15px; }
+    .card p { margin:0; font-size:13.5px; color:var(--muted); }
+    code { background:#161d26; padding:2px 6px; border-radius:6px; font-size:13px; color:#93c5fd; }
+    ol { padding-left:20px; color:var(--muted); }
+    ol li { margin-bottom:8px; }
+    ol strong { color:var(--txt); }
+    a { color:#60a5fa; text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    footer { text-align:center; margin-top:36px; font-size:13px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="pill">Open Source · Zero Drivers · ESP32-S3</div>
+      <h1>ESP-KVM</h1>
+      <p class="sub">
+        Turn any $4 ESP32-S3 board into a pocket Wi-Fi USB Keyboard, Trackpad, Media Remote &amp; Macro Dongle—perfect for setting up a Mac mini, mini PC, homelab server, or BIOS screen from your phone or laptop.
+      </p>
+    </div>
+
+    <div class="flash-box">
+      <h2 style="margin:0 0 8px;font-size:19px;">1-Click Browser Flasher</h2>
+      <p style="margin:0 0 18px;font-size:14px;color:var(--muted);">
+        Plug any native-USB ESP32-S3 board (SuperMini, XIAO ESP32S3, DevKitC-1) into Chrome or Edge and click Install.
+      </p>
+      <esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+      <p style="margin:14px 0 0;font-size:12px;color:var(--muted);">
+        Tip: If your board isn't detected, hold <b>BOOT</b> while plugging in USB-C, then release and click Install.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>Quick Start (30 seconds)</h3>
+      <ol>
+        <li><strong>Plug into target machine:</strong> Connect the ESP32-S3's native USB port to your Mac mini, PC, Raspberry Pi, or server.</li>
+        <li><strong>Join Wi-Fi:</strong> Connect your phone, iPad, or laptop to hotspot <code>ESP-KVM</code> (password <code>12345678</code>).</li>
+        <li><strong>Control:</strong> Open <code>http://192.168.4.1</code> (or wait for the captive portal popup).</li>
+        <li><strong>Optional:</strong> Add your 2.4 GHz home Wi-Fi in Settings to reach it anytime at <code>http://esp-kvm.local</code>, and change the default hotspot password.</li>
+      </ol>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>⌨️ Live Keyboard + Mac/Win/BIOS</h3>
+        <p>Type directly from your MacBook, PC, or iPad keyboard with real USB HID scan codes—works in macOS Setup Assistant, FileVault, Windows OOBE, and BIOS/UEFI.</p>
+      </div>
+      <div class="card">
+        <h3>🖱️ Multi-Touch Trackpad &amp; Keep-Awake</h3>
+        <p>1-finger cursor, 2-finger scroll &amp; right-click, drag lock, plus an on-chip hardware mouse jiggler toggleable via the web UI or physical BOOT button.</p>
+      </div>
+      <div class="card">
+        <h3>📋 Paste, Snippets &amp; Macros</h3>
+        <p>Paste long passwords/commands with configurable typing speed, save browser-local snippets, and run Ducky-style setup scripts.</p>
+      </div>
+      <div class="card">
+        <h3>🎵 Media Keys &amp; Web OTA</h3>
+        <p>USB HID Play/Pause, Volume, Mute, and Brightness controls—plus browser-based OTA firmware updates with no cables needed.</p>
+      </div>
+    </div>
+
+    <footer>
+      <a href="https://github.com/Chinteyley/esp-kvm">GitHub Repository</a> · MIT License
+    </footer>
+  </div>
+</body>
+</html>

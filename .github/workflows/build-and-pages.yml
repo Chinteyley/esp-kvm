@@ -1,0 +1,80 @@
+name: Build Firmware & Deploy Web Flasher
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate embedded Web UI JavaScript
+        run: python3 scripts/check_web_ui.py
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build universal ESP32-S3 firmware (4MB merged)
+        run: pio run -e esp32s3-generic
+
+      - name: Build 16MB OPI-PSRAM ESP32-S3 firmware
+        run: pio run -e esp32s3-16mb
+
+      - name: Stage Web Flasher assets
+        run: |
+          mkdir -p docs/firmware
+          cp .pio/build/esp32s3-generic/firmware-merged.bin docs/firmware/esp-kvm-esp32s3-merged.bin
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp-kvm-firmware
+          path: |
+            .pio/build/esp32s3-generic/firmware.bin
+            .pio/build/esp32s3-generic/firmware-merged.bin
+            .pio/build/esp32s3-16mb/firmware.bin
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

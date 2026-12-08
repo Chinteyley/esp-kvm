@@ -11,6 +11,7 @@
 #include <WiFi.h>
 
 #include "esp32-hal-tinyusb.h"
+#include "tusb.h"
 #include "web_ui.h"
 
 #ifndef ESP_KVM_VERSION
@@ -30,6 +31,8 @@ static DNSServer dnsServer;
 static Preferences prefs;
 
 static volatile bool gUsbMounted = false;
+static volatile bool gUsbSuspended = false;
+static volatile unsigned long gUsbMountedAtMs = 0;
 static volatile bool gCapsLock = false;
 static volatile bool gNumLock = false;
 
@@ -54,10 +57,27 @@ static void onUsbEvent(void *arg, esp_event_base_t base, int32_t id, void *data)
   (void)arg;
   (void)base;
   (void)data;
-  if (id == ARDUINO_USB_STARTED_EVENT || id == ARDUINO_USB_RESUME_EVENT) {
+  if (id == ARDUINO_USB_STARTED_EVENT) {
     gUsbMounted = true;
-  } else if (id == ARDUINO_USB_STOPPED_EVENT || id == ARDUINO_USB_SUSPEND_EVENT) {
+    gUsbSuspended = false;
+    gUsbMountedAtMs = millis();
+  } else if (id == ARDUINO_USB_RESUME_EVENT) {
+    gUsbMounted = true;
+    gUsbSuspended = false;
+    if (gUsbMountedAtMs == 0) gUsbMountedAtMs = millis();
+  } else if (id == ARDUINO_USB_SUSPEND_EVENT) {
+    gUsbSuspended = true;
+  } else if (id == ARDUINO_USB_STOPPED_EVENT) {
     gUsbMounted = false;
+    gUsbSuspended = false;
+    gUsbMountedAtMs = 0;
+  }
+}
+
+static void tryRemoteWakeup() {
+  if (tud_suspended()) {
+    tud_remote_wakeup();
+    delay(25);
   }
 }
 
@@ -113,6 +133,17 @@ static void processEventLine(const String &line) {
     Consumer.release();
     return;
   }
+  if (line == "WAKE") {
+    tryRemoteWakeup();
+    sendKeyTap(0x02, 0x00, 24);
+    Mouse.move(2, 0);
+    delay(15);
+    Mouse.move(-2, 0);
+    return;
+  }
+  if (gUsbSuspended) {
+    tryRemoteWakeup();
+  }
 
   unsigned int a = 0, b = 0;
   int dx = 0, dy = 0, wh = 0, pan = 0;
@@ -167,7 +198,10 @@ static void handleStatus() {
   int rssi = staOk ? WiFi.RSSI() : 0;
   String json = "{";
   json += "\"ver\":\"" + String(ESP_KVM_VERSION) + "\",";
+  unsigned long mountMs = (gUsbMounted && gUsbMountedAtMs > 0) ? (millis() - gUsbMountedAtMs) : 0;
   json += "\"usb\":" + String(gUsbMounted ? "true" : "false") + ",";
+  json += "\"usbSuspended\":" + String(gUsbSuspended ? "true" : "false") + ",";
+  json += "\"usbMountMs\":" + String(mountMs) + ",";
   json += "\"caps\":" + String(gCapsLock ? "true" : "false") + ",";
   json += "\"num\":" + String(gNumLock ? "true" : "false") + ",";
   json += "\"jiggle\":" + String(gJiggleEnabled ? "true" : "false") + ",";

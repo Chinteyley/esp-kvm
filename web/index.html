@@ -3,482 +3,950 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#07090c">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234c8dff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='2'/%3E%3Cpath d='M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10'/%3E%3C/svg%3E">
-<title>ESP-KVM</title>
+<meta name="theme-color" content="#09090b">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff5a1f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='3'/%3E%3Cpath d='M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16.5h10'/%3E%3C/svg%3E">
+<title>ESP·KVM</title>
 <style>
   :root {
-    color-scheme:dark;
-    --bg:#07090c; --s1:#0e1217; --s2:#151a21; --s3:#1c232c;
-    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
-    --txt:#f5f7fa; --txt2:#b8c2cf; --txt3:#8d99a8;
-    --acc:#4c8dff; --acc-h:#3b7df0; --acc-ink:#fff; --acc-soft:rgba(76,141,255,.16);
-    --ok:#34d399; --ok-soft:rgba(52,211,153,.14);
-    --warn:#fbbf24; --warn-soft:rgba(251,191,36,.14);
-    --err:#f87171; --err-soft:rgba(248,113,113,.14);
-    --r-sm:8px; --r-md:12px; --r-lg:16px;
-    --top-h:48px; --bot-h:60px;
+    color-scheme: dark;
+    --bg: #09090b;
+    --well: #050506;
+    --panel: #111114;
+    --panel-2: #16161a;
+    --key-top: #242429;
+    --key-bot: #1a1a1f;
+    --key-hi: rgba(255,255,255,.095);
+    --line: rgba(255,255,255,.075);
+    --line-2: rgba(255,255,255,.135);
+    --line-3: rgba(255,255,255,.22);
+    --txt: #f4f4f6;
+    --txt-2: #a1a1aa;
+    --txt-3: #71717a;
+    --acc: #ff5a1f;
+    --acc-2: #ff7847;
+    --acc-soft: rgba(255,90,31,.14);
+    --acc-ring: rgba(255,90,31,.26);
+    --ok: #22c55e;
+    --ok-soft: rgba(34,197,94,.13);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245,158,11,.13);
+    --err: #ef4444;
+    --err-soft: rgba(239,68,68,.13);
+    --r-xs: 6px;
+    --r-sm: 9px;
+    --r-md: 14px;
+    --r-lg: 18px;
+    --top-h: 52px;
+    --bot-h: 62px;
+    --ease-out: cubic-bezier(.23, 1, .32, 1);
   }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin:0; padding:0; background:var(--bg); color:var(--txt);
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
-    font-size:13px; line-height:1.45;
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
-  body { min-height:100dvh; padding-top:var(--top-h); padding-bottom:calc(var(--bot-h) + env(safe-area-inset-bottom) + 16px); }
-  body.offline .send-area { opacity:.45; pointer-events:none; }
-  .num { font-variant-numeric:tabular-nums; }
-  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .i { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; display:inline-block; vertical-align:middle; }
-  .i.sm { width:15px; height:15px; }
-  .i.xs { width:13px; height:13px; }
-  .i.lg { width:22px; height:22px; }
-  .i.flip { transform:scaleX(-1); }
-  .spin { animation:spin 1s linear infinite; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
-  @keyframes pop { from { transform:scale(.9); opacity:.4; } to { transform:scale(1); opacity:1; } }
-  @media (prefers-reduced-motion:reduce) { .spin, .pulse, .kchip { animation:none !important; } }
+  body {
+    min-height: 100dvh;
+    padding-top: var(--top-h);
+    padding-bottom: calc(var(--bot-h) + env(safe-area-inset-bottom) + 14px);
+    background-image: radial-gradient(900px 340px at 50% -140px, rgba(255,255,255,.035), transparent 72%);
+  }
+  body.offline .send-area { opacity: .42; pointer-events: none; }
 
-  /* Fixed Top Status Bar */
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
+  .i {
+    width: 17px; height: 17px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 1.75;
+    stroke-linecap: round; stroke-linejoin: round;
+    display: inline-block; vertical-align: middle;
+  }
+  .i.sm { width: 14px; height: 14px; }
+  .i.xs { width: 12px; height: 12px; }
+  .i.lg { width: 20px; height: 20px; }
+  .i.flip { transform: scaleX(-1); }
+
+  .spin { animation: spin 1s linear infinite; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .38; } }
+  @keyframes pop { from { transform: scale(.92); opacity: .45; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .spin, .pulse { animation: none !important; } }
+
+  /* ── Top Machined Header Bar ───────────────────────────────── */
   .topbar {
-    position:fixed; top:0; left:0; right:0; height:var(--top-h); z-index:30;
-    background:rgba(7,9,12,.9); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    border-bottom:1px solid var(--line);
-    display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 12px;
+    position: fixed; top: 0; left: 0; right: 0; height: var(--top-h); z-index: 35;
+    background: rgba(9,9,11,.86);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border-bottom: 1px solid var(--line);
+    padding: 0 14px;
+    display: flex; align-items: center;
   }
-  .tb-in { width:100%; max-width:1180px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:14.5px; letter-spacing:-.01em; min-width:0; }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); flex:none; }
-  .dot.ok { background:var(--ok); box-shadow:0 0 8px rgba(52,211,153,.55); }
-  .dot.err { background:var(--err); box-shadow:0 0 8px rgba(248,113,113,.55); }
-  .status-icons { display:flex; align-items:center; gap:6px; color:var(--txt3); }
-  .st-ico { display:inline-flex; align-items:center; gap:4px; padding:3px 6px; border-radius:6px; font-size:11px; font-weight:600; background:var(--s2); border:1px solid var(--line); }
-  .st-ico.ok { color:var(--ok); border-color:rgba(52,211,153,.28); background:var(--ok-soft); }
-  .st-ico.warn { color:var(--warn); border-color:rgba(251,191,36,.32); background:var(--warn-soft); }
-  .st-ico.acc { color:#93c5fd; border-color:rgba(76,141,255,.35); background:var(--acc-soft); }
-  .st-ico.err { color:var(--err); border-color:rgba(248,113,113,.35); background:var(--err-soft); }
-  .st-txt { display:none; }
-  #latChip { min-width:44px; justify-content:center; }
-  @media (min-width:360px) { #stUsbChip .st-txt { display:inline; } }
-
-  /* Persistent Alert Strips */
-  .banners { max-width:1180px; margin:0 auto; padding:8px 12px 0; display:flex; flex-direction:column; gap:6px; }
-  .banners:not(:has(.banner.show)) { padding:0; }
-  .banner {
-    display:none; align-items:center; justify-content:space-between; gap:6px;
-    padding:0 4px 0 10px; min-height:36px; border-radius:var(--r-sm); font-size:12px; font-weight:500;
+  .tb-in {
+    width: 100%; max-width: 1200px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
   }
-  .banner.show { display:flex; }
-  .banner.warn { background:var(--warn-soft); border:1px solid rgba(251,191,36,.35); color:#fde68a; }
-  .banner.err { background:var(--err-soft); border:1px solid rgba(248,113,113,.4); color:#fecaca; padding:6px 8px 6px 10px; }
-  .banner-l { display:flex; align-items:center; gap:6px; min-width:0; }
-  .banner-link { all:unset; cursor:pointer; display:flex; align-items:center; gap:6px; flex:1; min-height:36px; min-width:0; }
-  .banner-link:focus-visible, .banner-x:focus-visible { outline:2px solid var(--acc); outline-offset:-2px; border-radius:6px; }
-  .banner-cta { margin-left:auto; font-weight:700; color:var(--warn); white-space:nowrap; }
-  .banner-x { all:unset; width:32px; height:32px; display:grid; place-items:center; border-radius:6px; color:#fde68a; cursor:pointer; flex:none; }
-  .banner-x:active { background:rgba(251,191,36,.18); }
+  .brand-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 13.5px; letter-spacing: .06em;
+    color: var(--txt); white-space: nowrap;
+  }
+  .brand-mark {
+    width: 24px; height: 24px; border-radius: 7px;
+    background: linear-gradient(180deg, #27272c, #18181c);
+    border: 1px solid var(--line-2);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 3px rgba(0,0,0,.5);
+    display: grid; place-items: center; color: var(--txt);
+  }
+  .brand-sep { color: var(--acc); font-weight: 800; margin: 0 1px; }
 
-  /* Main Container */
-  .shell { max-width:1180px; margin:0 auto; padding:10px 12px 0; }
+  .led {
+    width: 7px; height: 7px; border-radius: 50%; flex: none;
+    background: var(--warn);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.4), 0 0 8px rgba(245,158,11,.5);
+  }
+  .led.ok {
+    background: var(--ok);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.45), 0 0 9px rgba(34,197,94,.65);
+  }
+  .led.err {
+    background: var(--err);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.35), 0 0 9px rgba(239,68,68,.65);
+  }
 
-  /* Navigation: Bottom Bar on Phone, Top Tabs on Tablet/Desktop */
+  .telemetry { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .pill-stat {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 24px; padding: 0 8px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line);
+    color: var(--txt-2); font-size: 11px; font-weight: 600;
+    letter-spacing: .01em; white-space: nowrap;
+  }
+  .pill-stat.ok { color: #86efac; border-color: rgba(34,197,94,.25); background: var(--ok-soft); }
+  .pill-stat.warn { color: #fcd34d; border-color: rgba(245,158,11,.28); background: var(--warn-soft); }
+  .pill-stat.acc { color: #fdba74; border-color: rgba(255,90,31,.32); background: var(--acc-soft); }
+  .st-txt { display: none; }
+  #latChip { min-width: 44px; justify-content: center; color: var(--txt-3); }
+  @media (min-width: 360px) { #stUsbChip .st-txt { display: inline; } }
+
+  .tb-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+
+  /* ── Navigation: Frosted Mobile Bottom Dock, Inline Header Pills on >=640px ── */
   .nav {
-    position:fixed; left:0; right:0; bottom:0; z-index:30;
-    height:calc(var(--bot-h) + env(safe-area-inset-bottom));
-    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
-    background:rgba(14,18,23,.94); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    border-top:1px solid var(--line);
-    display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;
+    height: calc(var(--bot-h) + env(safe-area-inset-bottom));
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(14,14,17,.92);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
   }
   .tab {
-    appearance:none; border:none; background:transparent; color:var(--txt3);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-    font-size:10.5px; font-weight:600; border-radius:10px; cursor:pointer; padding:4px;
-    transition:color .14s, background .14s;
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--txt-3); border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10px; font-weight: 600; letter-spacing: .01em;
+    cursor: pointer; padding: 4px 2px;
+    transition: color .14s, background .14s, border-color .14s;
   }
-  .tab[aria-selected="true"] { color:var(--acc); background:var(--acc-soft); }
-
-  /* Panes */
-  .pane { display:none; }
-  .pane.active { display:block; }
-
-  /* Cards */
-  .card { background:var(--s1); border:1px solid var(--line); border-radius:var(--r-md); padding:12px; margin-bottom:10px; scroll-margin-top:calc(var(--top-h) + 8px); }
-  .card-hd {
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--txt3);
-    margin-bottom:9px; min-height:20px;
+  @media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--txt-2); } }
+  .tab[aria-selected="true"] {
+    color: var(--txt);
+    background: rgba(255,255,255,.075);
+    border-color: rgba(255,255,255,.08);
   }
-  .card-hd-meta { display:inline-flex; align-items:center; gap:6px; min-width:0; }
-  .cap-meta-slot { display:grid; align-items:center; justify-items:end; min-height:20px; }
-  .cap-meta-slot > * { grid-area:1/1; justify-self:end; }
-  #netChip { transition:opacity .15s, visibility 0s; }
-  #netChip.dim { opacity:0; visibility:hidden; transition:opacity .15s, visibility 0s .15s; }
+  .tab[aria-selected="true"] svg { color: var(--acc); }
+
+  /* ── Banners ───────────────────────────────────────────────── */
+  .banners {
+    max-width: 1200px; margin: 0 auto; padding: 10px 14px 0;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .banners:not(:has(.banner.show)) { padding: 0; }
+  .banner {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 0 6px 0 12px; min-height: 36px; border-radius: var(--r-sm);
+    font-size: 12px; font-weight: 500;
+  }
+  .banner.show { display: flex; }
+  .banner.warn { background: var(--warn-soft); border: 1px solid rgba(245,158,11,.28); color: #fde68a; }
+  .banner.err { background: var(--err-soft); border: 1px solid rgba(239,68,68,.35); color: #fecaca; padding: 6px 8px 6px 12px; }
+  .banner-l { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .banner-link { all: unset; cursor: pointer; display: flex; align-items: center; gap: 7px; flex: 1; min-height: 36px; min-width: 0; }
+  .banner-cta { margin-left: auto; font-weight: 700; color: var(--warn); white-space: nowrap; }
+  .banner-x {
+    all: unset; width: 30px; height: 30px; display: grid; place-items: center;
+    border-radius: 7px; color: #fde68a; cursor: pointer; flex: none;
+  }
+  .banner-x:hover { background: rgba(245,158,11,.15); }
+
+  /* ── Main Shell & Unified Hardware Decks ───────────────────── */
+  .shell { max-width: 1200px; margin: 0 auto; padding: 12px 14px 0; }
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  .deck {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 16px 40px rgba(0,0,0,.42);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .deck-sec {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: calc(var(--top-h) + 10px);
+  }
+  .deck-sec:last-child { border-bottom: none; }
+  .deck-sec.tight { padding: 11px 14px; }
+
+  .sec-hd {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; min-height: 22px;
+  }
+  .sec-lbl {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--txt-3);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .cap-meta-slot { display: grid; align-items: center; justify-items: end; min-height: 20px; }
+  .cap-meta-slot > * { grid-area: 1 / 1; justify-self: end; }
+  #netChip { font-size: 11px; color: var(--txt-3); transition: opacity .15s, visibility 0s; }
+  #netChip.dim { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
   #hudLast {
-    opacity:0; pointer-events:none; transition:opacity .15s; white-space:nowrap;
-    border:none; background:none; padding:0; color:var(--txt2); font-size:11.5px; font-weight:600;
+    opacity: 0; pointer-events: none; transition: opacity .15s; white-space: nowrap;
+    color: var(--acc-2); font-size: 11px; font-weight: 600;
   }
-  #hudLast.show { opacity:1; }
-  #kbdMaskBtn, #kbdDoneBtn { display:none; min-height:26px; padding:0 9px; font-size:11.5px; }
-  body.kbd-open #kbdMaskBtn, body.kbd-open #kbdDoneBtn { display:inline-flex; }
-  body.kbd-open .cap-meta-slot { display:none; }
+  #hudLast.show { opacity: 1; }
+  #kbdMaskBtn, #kbdDoneBtn { display: none; min-height: 26px; padding: 0 9px; font-size: 11.5px; }
+  body.kbd-open #kbdMaskBtn, body.kbd-open #kbdDoneBtn { display: inline-flex; }
+  body.kbd-open .cap-meta-slot { display: none; }
 
-  /* 5 Button Tiers */
-  button { font-family:inherit; }
+  /* ── Tactile Hardware Buttons & Sculpted PBT Keycaps ───────── */
+  button { font-family: inherit; }
   .btn {
-    appearance:none; border-radius:var(--r-sm); font-size:13px; font-weight:600;
-    cursor:pointer; user-select:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;
-    min-height:36px; padding:0 12px; transition:transform .08s, background .12s, border-color .12s, color .12s;
+    appearance: none; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; user-select: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 0 12px;
+    transition: transform .07s cubic-bezier(.2,.8,.2,1), background .12s, border-color .12s, color .12s, box-shadow .12s;
   }
-  .btn:active { transform:scale(.96); }
-  .btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+  .btn:disabled { opacity: .38; cursor: not-allowed; transform: none !important; }
 
-  /* Tier 1: Primary */
+  /* Primary Action: High-Contrast Crisp White */
   .btn-primary {
-    background:linear-gradient(180deg, #5a97ff, #3b7df0); border:1px solid #6ba4ff; color:var(--acc-ink);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+    background: #f4f4f6; border: 1px solid #ffffff; color: #09090b;
+    box-shadow: 0 1px 2px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.9);
   }
-  .btn-primary:hover:not(:disabled) { filter:brightness(1.06); }
+  .btn-primary:hover:not(:disabled) { background: #ffffff; }
+  .btn-primary:active:not(:disabled) { transform: scale(.97); }
 
-  /* Tier 2: Keycap */
+  /* Signature Signal-Orange Hardware Return Keycap */
+  .btn-return {
+    background: linear-gradient(180deg, #ff6a33 0%, #ea4c14 100%);
+    border: 1px solid rgba(255,155,115,.45);
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.28),
+      inset 0 -1px 0 rgba(0,0,0,.25),
+      0 2px 0 #7c2406,
+      0 4px 10px rgba(255,90,31,.24);
+  }
+  .btn-return:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-return:active:not(:disabled) {
+    transform: translateY(1.5px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 0.5px 0 #7c2406;
+  }
+
+  /* Sculpted Physical PBT Keycap */
   .btn-key {
-    background:var(--s3); border:1px solid var(--line2); color:var(--txt);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 #000;
-    padding:0 10px;
+    background: linear-gradient(180deg, var(--key-top) 0%, var(--key-bot) 100%);
+    border: 1px solid var(--line-2);
+    color: var(--txt);
+    box-shadow:
+      inset 0 1px 0 var(--key-hi),
+      inset 0 -1px 0 rgba(0,0,0,.4),
+      0 2px 0 #070709,
+      0 3px 6px rgba(0,0,0,.42);
+    padding: 0 10px;
+    font-size: 12.5px;
+    letter-spacing: -.005em;
   }
-  .btn-key:active { box-shadow:none; }
-
-  /* Tier 3: Chip */
-  .btn-chip {
-    background:var(--s2); border:1px solid var(--line); color:var(--txt2);
-    min-height:32px; padding:0 9px; font-size:12px;
+  @media (hover: hover) and (pointer: fine) {
+    .btn-key:hover:not(:disabled) {
+      background: linear-gradient(180deg, #2b2b31 0%, #202026 100%);
+      border-color: var(--line-3);
+    }
   }
-  .btn-chip:hover:not(:disabled) { border-color:var(--line2); color:var(--txt); }
+  .btn-key:active:not(:disabled) {
+    transform: translateY(1.5px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0.5px 0 #070709;
+  }
 
-  /* Tier 4: Toggle */
+  /* Modifier Keycap with Recessed Physical LED Pip */
   .btn-toggle {
-    background:var(--s3); border:1px solid var(--line2); color:var(--txt);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 #000;
-    position:relative; padding:0 10px;
+    background: linear-gradient(180deg, var(--key-top) 0%, var(--key-bot) 100%);
+    border: 1px solid var(--line-2);
+    color: var(--txt);
+    box-shadow:
+      inset 0 1px 0 var(--key-hi),
+      inset 0 -1px 0 rgba(0,0,0,.4),
+      0 2px 0 #070709,
+      0 3px 6px rgba(0,0,0,.42);
+    position: relative;
+    padding: 0 10px;
+  }
+  .btn-toggle::after {
+    content: ""; position: absolute; top: 6px; right: 6px;
+    width: 5px; height: 5px; border-radius: 50%;
+    background: rgba(255,255,255,.12);
+    box-shadow: inset 0 1px 1px rgba(0,0,0,.6);
+    transition: background .12s, box-shadow .12s, width .12s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-toggle:hover:not(:disabled) {
+      background: linear-gradient(180deg, #2b2b31 0%, #202026 100%);
+      border-color: var(--line-3);
+    }
+  }
+  .btn-toggle:active:not(:disabled) {
+    transform: translateY(1.5px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0.5px 0 #070709;
   }
   .btn-toggle.armed {
-    background:var(--acc-soft); border-color:var(--acc); color:#cfe2ff;
-    box-shadow:0 0 0 1px var(--acc);
+    border-color: rgba(255,90,31,.65);
+    color: #fff;
+    background: linear-gradient(180deg, #2a1d19 0%, #1f1613 100%);
+    box-shadow: inset 0 1px 0 rgba(255,155,115,.18), 0 2px 0 #070709, 0 0 0 1px rgba(255,90,31,.25);
   }
   .btn-toggle.armed::after {
-    content:""; position:absolute; top:5px; right:5px;
-    width:5px; height:5px; border-radius:50%; background:var(--acc);
+    background: var(--acc);
+    box-shadow: 0 0 8px var(--acc);
   }
   .btn-toggle.locked, .btn-toggle.on {
-    background:var(--acc); border-color:#7cb0ff; color:#fff;
-    box-shadow:0 0 0 2px rgba(76,141,255,.3);
+    background: linear-gradient(180deg, #ff6a33 0%, #e44b14 100%);
+    border-color: rgba(255,165,130,.55);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 0 #7c2406, 0 0 14px rgba(255,90,31,.3);
+  }
+  .btn-toggle.locked::after, .btn-toggle.on::after {
+    background: #fff; width: 10px; border-radius: 3px;
+    box-shadow: 0 0 6px rgba(255,255,255,.8);
   }
 
-  /* Tier 5: Danger & Amber Panic */
-  .btn-danger { background:transparent; border:1px solid rgba(248,113,113,.45); color:var(--err); }
-  .btn-danger:hover:not(:disabled) { background:var(--err-soft); }
-  .btn-panic { background:transparent; border:1px solid rgba(251,191,36,.45); color:var(--warn); min-height:32px; padding:0 9px; font-size:12px; }
-  .btn-panic:hover { background:var(--warn-soft); }
+  /* Utility Chip / Sub-Key */
+  .btn-chip {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--txt-2);
+    min-height: 32px; padding: 0 9px; font-size: 12px; font-weight: 500;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  @media (hover: hover) and (pointer: fine) { .btn-chip:hover:not(:disabled) { border-color: var(--line-2); color: var(--txt); background: #1c1c21; } }
+  .btn-chip:active:not(:disabled) { transform: scale(.97); }
 
-  @media (max-width:340px) {
-    .btn-panic span { display:none; }
-    .btn-panic { min-width:38px; padding:0 8px; }
+  /* Danger & Panic Safety Trigger */
+  .btn-danger {
+    background: transparent; border: 1px solid rgba(239,68,68,.38); color: #fca5a5;
+  }
+  .btn-danger:hover:not(:disabled) { background: var(--err-soft); border-color: rgba(239,68,68,.55); color: #fff; }
+  .btn-panic {
+    background: var(--panel-2); border: 1px solid var(--line-2); color: var(--txt-2);
+    min-height: 30px; padding: 0 10px; font-size: 11.5px; border-radius: 8px;
+  }
+  .btn-panic svg { color: var(--warn); }
+  .btn-panic:hover { border-color: rgba(245,158,11,.45); color: var(--txt); background: var(--warn-soft); }
+  .btn-panic:active { transform: scale(.96); }
+
+  @media (max-width: 340px) {
+    .btn-panic span { display: none; }
+    .btn-panic { min-width: 36px; padding: 0 8px; }
+  }
+  @media (pointer: coarse) {
+    .btn { min-height: 44px; }
+    .btn-chip { min-height: 38px; }
+    .btn-panic { min-height: 34px; }
   }
 
-  @media (pointer:coarse) {
-    .btn { min-height:44px; }
-    .btn-chip { min-height:38px; }
-    .btn-panic { min-height:34px; }
+  /* ── Recessed Hardware Segmented Switch ────────────────────── */
+  .seg {
+    display: inline-flex; background: var(--well);
+    border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.6);
   }
-
-  /* Segmented Control */
-  .seg { display:inline-flex; background:var(--bg); border:1px solid var(--line); border-radius:var(--r-sm); padding:2px; gap:2px; }
   .seg button {
-    border:none; background:transparent; color:var(--txt3); font-size:11.5px; font-weight:600;
-    padding:5px 9px; border-radius:6px; cursor:pointer; white-space:nowrap;
+    border: 1px solid transparent; background: transparent; color: var(--txt-3);
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+    cursor: pointer; white-space: nowrap; transition: color .12s, background .12s, border-color .12s;
   }
-  .seg button[aria-pressed="true"] { background:var(--s2); color:var(--txt); }
+  @media (hover: hover) and (pointer: fine) { .seg button:hover { color: var(--txt-2); } }
+  .seg button[aria-pressed="true"] {
+    background: #232329; border-color: rgba(255,255,255,.1);
+    color: var(--txt); box-shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
 
-  /* Capture Surface */
+  /* ── Recessed OLED Live Capture Surface ────────────────────── */
   .cap-surface {
-    position:relative; min-height:88px; border-radius:var(--r-lg);
-    background:var(--bg); border:1.5px solid var(--line2);
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:12px 14px; text-align:center; overflow:hidden; transition:border-color .15s, box-shadow .15s, min-height .15s;
+    position: relative; min-height: 92px; border-radius: var(--r-md);
+    background: var(--well);
+    background-image: radial-gradient(rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 14px 14px;
+    border: 1px solid var(--line-2);
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.04);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 14px 16px; text-align: center; overflow: hidden;
+    transition: border-color .16s, box-shadow .16s, min-height .16s;
   }
+  .cap-surface:hover { border-color: var(--line-3); }
   .cap-surface.live {
-    border-color:var(--acc);
-    box-shadow:0 0 0 3px rgba(76,141,255,.22);
+    border-color: var(--acc);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.75), 0 0 0 3px var(--acc-ring);
   }
   .cap-surface textarea {
-    position:absolute; inset:0; width:100%; height:100%; opacity:0;
-    font-size:16px; border:none; outline:none; resize:none; cursor:text; z-index:2;
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+    font-size: 16px; border: none; outline: none; resize: none; cursor: text; z-index: 2;
   }
-  .cap-idle { display:flex; flex-direction:column; align-items:center; gap:5px; color:var(--txt2); pointer-events:none; }
-  .cap-idle small { color:var(--txt3); font-size:12px; text-wrap:balance; max-width:34ch; }
-  @media (max-height:700px) { .cap-idle small { display:none; } }
-  .cap-live { display:none; flex-direction:column; align-items:center; gap:7px; width:100%; pointer-events:none; }
-  .cap-surface.live .cap-idle { display:none; }
-  .cap-surface.live .cap-live { display:flex; }
-  .hint-touch { display:none; }
-  @media (pointer:coarse) { .hint-fine { display:none; } .hint-touch { display:inline; } }
+  .cap-idle { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+  .cap-idle-ico {
+    width: 30px; height: 30px; border-radius: 8px; margin-bottom: 2px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    display: grid; place-items: center; color: var(--txt-2);
+  }
+  .cap-idle-t { font-weight: 600; font-size: 13px; color: var(--txt); letter-spacing: -.01em; }
+  .cap-idle small { color: var(--txt-3); font-size: 11px; letter-spacing: .02em; }
+  @media (max-height: 700px) { .cap-idle small { display: none; } }
+
+  .cap-live { display: none; flex-direction: column; align-items: center; gap: 7px; width: 100%; pointer-events: none; }
+  .cap-surface.live .cap-idle { display: none; }
+  .cap-surface.live .cap-live { display: flex; }
+  .hint-touch { display: none; }
+  @media (pointer: coarse) { .hint-fine { display: none; } .hint-touch { display: inline; } }
+
   .live-pill {
-    display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700;
-    letter-spacing:.05em; color:var(--ok); background:var(--ok-soft);
-    border:1px solid rgba(52,211,153,.35); padding:3px 9px; border-radius:999px; flex:none;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; font-weight: 700; letter-spacing: .09em;
+    color: #fff; background: rgba(255,90,31,.2);
+    border: 1px solid rgba(255,90,31,.55);
+    padding: 2px 9px; border-radius: 999px; flex: none;
   }
-  .live-dot { width:6px; height:6px; border-radius:50%; background:var(--ok); }
-  .hud-chips { display:flex; align-items:center; justify-content:center; gap:5px; flex-wrap:wrap; min-height:24px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+  .hud-chips { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; min-height: 24px; }
   .kchip {
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; font-weight:700;
-    padding:2px 8px; border-radius:6px; background:var(--acc-soft);
-    border:1px solid rgba(76,141,255,.45); color:#bfd8ff; animation:pop .12s ease-out;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px;
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18);
+    color: var(--txt);
   }
-  .kchip.ghost {
-    background:transparent; border-color:var(--line2); color:var(--txt2);
-    font-size:11px; font-weight:600; text-transform:none; letter-spacing:0; animation:none;
-  }
-  .res-row {
-    display:flex; align-items:center; gap:5px; flex-wrap:wrap; overflow:visible; row-gap:5px;
-    margin-top:8px; font-size:11px; color:var(--txt3);
-  }
-  .res-row > span { flex:none; }
-  .res-row .btn-chip { min-height:28px; padding:0 8px; font-size:11.5px; flex:none; }
-  .res-row:empty { display:none; }
-  @media (pointer:coarse) { .res-row { display:none; } }
+  .cap-hd-r { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
 
   /* Focus Mode while Touch Soft Keyboard is Open */
   .hud-echo {
-    display:none; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px;
-    color:var(--txt2); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-    padding:2px 8px; border-radius:6px; background:var(--s2); border:1px solid var(--line);
+    display: none; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px;
+    color: var(--txt); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 3px 10px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line-2);
   }
   body.kbd-open .banners,
   body.kbd-open .nav,
-  body.kbd-open #pane-kbd > .card:not(:first-child),
-  body.kbd-open .res-row { display:none !important; }
-  body.kbd-open { padding-bottom:0; }
-  body.kbd-open .cap-surface { min-height:clamp(108px, calc(var(--vvh, 50vh) - var(--top-h) - 118px), 260px); padding:14px 12px; }
-  body.kbd-open .cap-live { flex-direction:column; justify-content:center; gap:8px; }
-  body.kbd-open .hud-echo.has-text { display:block; }
-  body.kbd-open .cap-live small { display:none; }
-  body.kbd-open .hud-chips { min-height:24px; }
+  body.kbd-open #pane-kbd .deck-sec:not(:first-child),
+  body.kbd-open .nav-dummy { display: none !important; }
+  body.kbd-open { padding-bottom: 0; }
+  body.kbd-open .cap-surface { min-height: clamp(108px, calc(var(--vvh, 50vh) - var(--top-h) - 118px), 260px); padding: 14px 12px; }
+  body.kbd-open .cap-live { flex-direction: column; justify-content: center; gap: 8px; }
+  body.kbd-open .hud-echo.has-text { display: block; }
+  body.kbd-open .cap-live small { display: none; }
+  body.kbd-open .hud-chips { min-height: 24px; }
 
-  /* Keyboard Grids */
-  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  .mod-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
-  .core-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
-  .sc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px,1fr)); gap:6px; }
-  .fn-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
-  .media-grid { display:grid; grid-template-columns:repeat(8,1fr); gap:5px; }
-  .media-sub { font-size:10px; font-weight:700; opacity:.75; margin-left:-2px; }
+  /* ── Keyboard Matrices ─────────────────────────────────────── */
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mod-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .core-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 7px; }
+  .sc-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .fn-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .sc-grid .btn, .fn-grid .btn { min-height: 34px; padding: 0 6px; font-size: 11.5px; }
+  .media-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .media-grid .btn { min-height: 34px; padding: 0 4px; }
+  .media-sub { font-size: 9.5px; font-weight: 700; opacity: .7; margin-left: -2px; }
 
   .arrows-wrap {
-    display:flex; align-items:stretch; justify-content:space-between; gap:10px; flex-wrap:wrap;
-    margin-top:10px; padding-top:10px; border-top:1px solid var(--line);
+    display: flex; align-items: stretch; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line);
   }
-  .arrows { display:grid; grid-template-columns:repeat(3,46px); grid-template-rows:repeat(2,1fr); gap:5px; flex:none; }
-  .arrows .up { grid-column:2; grid-row:1; }
-  .arrows .left { grid-column:1; grid-row:2; }
-  .arrows .down { grid-column:2; grid-row:2; }
-  .arrows .right { grid-column:3; grid-row:2; }
-  .nav-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:1fr; gap:5px; flex:1; min-width:190px; }
-  .nav-keys .span2 { grid-column:span 2; }
+  .arrows { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 36px); gap: 5px; flex: none; }
+  .arrows .btn { min-height: 36px; padding: 0; }
+  .arrows .up { grid-column: 2; grid-row: 1; }
+  .arrows .left { grid-column: 1; grid-row: 2; }
+  .arrows .down { grid-column: 2; grid-row: 2; }
+  .arrows .right { grid-column: 3; grid-row: 2; }
+  .nav-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 36px; gap: 5px; flex: 1; min-width: 190px; }
+  .nav-keys .btn { min-height: 36px; padding: 0 6px; font-size: 11.5px; }
+  .nav-keys .span2 { grid-column: span 2; }
 
-  /* iPhone / Mobile Soft-Keyboard Accessory Capsule */
+  /* ── iPhone / Mobile Soft-Keyboard Accessory Capsule ───────── */
   #accBar {
-    display:none; position:fixed; left:0; right:0; top:0; bottom:auto; z-index:45;
-    margin:0 8px; padding:5px; gap:4px; align-items:center;
-    grid-template-columns:repeat(6,minmax(0,1fr)) 1px repeat(4,minmax(0,1fr));
-    background:rgba(24,30,38,.82); backdrop-filter:blur(20px) saturate(1.6); -webkit-backdrop-filter:blur(20px) saturate(1.6);
-    border:1px solid var(--line2); border-radius:14px;
-    box-shadow:0 6px 20px rgba(0,0,0,.45);
-    will-change:transform;
+    display: none; position: fixed; left: 0; right: 0; top: 0; bottom: auto; z-index: 45;
+    margin: 0 8px; padding: 5px; gap: 4px; align-items: center;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 1px repeat(4, minmax(0, 1fr));
+    background: rgba(20,20,24,.88);
+    backdrop-filter: blur(22px) saturate(1.6);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    border: 1px solid var(--line-2); border-radius: 14px;
+    box-shadow: 0 8px 26px rgba(0,0,0,.55);
+    will-change: transform;
   }
-  #accBar.show { display:grid; }
-  #accBar .btn { min-height:44px; min-width:0; padding:0; font-size:16px; font-weight:600; border-radius:8px; }
-  #accBar .btn svg.i { width:17px; height:17px; }
-  #accBar .btn[aria-label="Escape"] { font-size:12px; }
-  #accBar .acc-div { display:block; width:1px; height:24px; background:var(--line2); justify-self:center; }
-  #accBar .btn-toggle.armed::after { top:4px; right:4px; width:4px; height:4px; }
-  @media (min-width:640px) { #accBar { max-width:520px; margin:0 auto; } }
+  #accBar.show { display: grid; }
+  #accBar .btn { min-height: 44px; min-width: 0; padding: 0; font-size: 15px; font-weight: 600; border-radius: 8px; }
+  #accBar .btn svg.i { width: 16px; height: 16px; }
+  #accBar .btn[aria-label="Escape"] { font-size: 11.5px; }
+  #accBar .acc-div { display: block; width: 1px; height: 22px; background: var(--line-2); justify-self: center; }
+  #accBar .btn-toggle::after { top: 4px; right: 4px; width: 4px; height: 4px; }
+  @media (min-width: 640px) { #accBar { max-width: 520px; margin: 0 auto; } }
 
-  /* Trackpad */
+  /* ── Anodized Glass Trackpad ───────────────────────────────── */
   .pad-wrap {
-    position:relative; border-radius:var(--r-lg); border:1.5px solid var(--line2);
-    background-color:var(--bg);
-    background-image:radial-gradient(rgba(184,194,207,.16) 1px, transparent 1px);
-    background-size:20px 20px; overflow:hidden; user-select:none;
-    display:flex; flex-direction:column;
-    height:calc(100dvh - 305px); min-height:240px; max-height:460px;
+    position: relative; border-radius: var(--r-md);
+    border: 1px solid var(--line-2);
+    background-color: var(--well);
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
+    background-size: 20px 20px;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.78), 0 1px 0 rgba(255,255,255,.04);
+    overflow: hidden; user-select: none;
+    display: flex; flex-direction: column;
+    height: calc(100dvh - 300px); min-height: 250px; max-height: 470px;
+    transition: border-color .15s, box-shadow .15s;
   }
-  .pad-wrap.active { border-color:var(--acc); }
+  .pad-wrap.active {
+    border-color: rgba(255,90,31,.65);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.78), 0 0 0 2px rgba(255,90,31,.2);
+  }
   #padArea {
-    flex:1; position:relative; touch-action:none;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    color:var(--txt3); text-align:center; padding:12px;
+    flex: 1; position: relative; touch-action: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--txt-3); text-align: center; padding: 12px; cursor: crosshair;
   }
   .pad-mode {
-    position:absolute; top:10px; left:10px; font-size:11px; font-weight:700;
-    padding:2px 8px; border-radius:6px; background:var(--s2); border:1px solid var(--line);
-    color:var(--txt2); pointer-events:none;
+    position: absolute; top: 10px; left: 10px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 8px; border-radius: 6px;
+    background: rgba(20,20,24,.85); border: 1px solid var(--line);
+    color: var(--txt-2); pointer-events: none;
   }
   .pad-halo {
-    position:absolute; width:28px; height:28px; border-radius:50%;
-    background:rgba(76,141,255,.28); border:1.5px solid rgba(76,141,255,.7);
-    transform:translate(-50%,-50%); pointer-events:none; display:none;
+    position: absolute; width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(255,90,31,.22); border: 1.5px solid rgba(255,90,31,.8);
+    transform: translate(-50%, -50%); pointer-events: none; display: none;
   }
   .pad-ripple {
-    position:absolute; width:36px; height:36px; border-radius:50%;
-    border:2px solid var(--acc); transform:translate(-50%,-50%) scale(.4); opacity:.9;
-    pointer-events:none; transition:transform .16s ease-out, opacity .16s ease-out;
+    position: absolute; width: 38px; height: 38px; border-radius: 50%;
+    border: 2px solid var(--acc); transform: translate(-50%, -50%) scale(.35); opacity: .95;
+    pointer-events: none; transition: transform .18s ease-out, opacity .18s ease-out;
   }
   .pad-split {
-    display:grid; grid-template-columns:1fr 1px 1fr; height:46px;
-    border-top:1px solid var(--line); background:rgba(14,18,23,.75);
+    display: grid; grid-template-columns: 1fr 1px 88px 1px 1fr; height: 42px;
+    border-top: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(22,22,26,.92), rgba(15,15,18,.96));
   }
   .pad-split button {
-    border:none; background:transparent; color:var(--txt2); font-size:12.5px; font-weight:600;
-    cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;
+    border: none; background: transparent; color: var(--txt-2);
+    font-size: 11.5px; font-weight: 600; letter-spacing: .01em;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background .1s, color .1s;
   }
-  .pad-split button:active { background:var(--s2); color:var(--txt); }
-  .pad-div { background:var(--line); }
-  .pad-actions .btn { min-height:36px; }
-  @media (pointer:coarse) { .pad-actions .btn { min-height:40px; } }
-  .slider-row { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:12px; color:var(--txt2); }
-  .slider-row input[type=range] { flex:1; accent-color:var(--acc); }
+  .pad-split button:hover { color: var(--txt); background: rgba(255,255,255,.03); }
+  .pad-split button:active { background: rgba(255,255,255,.07); color: #fff; }
+  .pad-div { background: var(--line); }
 
-  /* Inputs & Textareas (16px prevents iOS Safari auto-zoom) */
+  .pad-ctrl {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .slider-row {
+    display: flex; align-items: center; gap: 10px; margin-top: 10px;
+    padding-top: 10px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--txt-2);
+  }
+  /* Machined Hardware Range Slider (No browser-default blue!) */
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; flex: 1; height: 6px;
+    background: var(--well); border: 1px solid var(--line); border-radius: 999px; outline: none;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.7);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; border-radius: 50%; cursor: pointer;
+    background: #f4f4f6; border: 2px solid #09090b;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 2px 5px rgba(0,0,0,.6);
+    transition: transform .1s, background .12s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.1); background: #fff; }
+  input[type=range]::-webkit-slider-thumb:active { background: var(--acc); }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%; cursor: pointer;
+    background: #f4f4f6; border: 2px solid #09090b;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 2px 5px rgba(0,0,0,.6);
+  }
+
+  /* ── Inputs & Editors (16px prevents iOS Safari auto-zoom) ── */
   textarea.editor, input[type=text], input[type=password] {
-    width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--line2);
-    border-radius:var(--r-sm); padding:10px 12px; font-size:16px; outline:none;
+    width: 100%; background: var(--well); color: var(--txt);
+    border: 1px solid var(--line-2); border-radius: var(--r-sm);
+    padding: 10px 12px; font-size: 16px; outline: none;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.6);
+    transition: border-color .14s, box-shadow .14s;
   }
-  textarea.editor { min-height:126px; resize:vertical; line-height:1.45; }
+  textarea.editor { min-height: 140px; resize: vertical; line-height: 1.5; font-size: 14px; }
+  @media (pointer: coarse) { textarea.editor { font-size: 16px; } }
   textarea.editor:focus, input[type=text]:focus, input[type=password]:focus {
-    border-color:var(--acc); box-shadow:0 0 0 3px rgba(76,141,255,.18);
+    border-color: var(--acc); box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 0 0 3px var(--acc-ring);
   }
-  .pw-wrap { position:relative; margin-bottom:8px; }
-  .pw-wrap input { padding-right:42px; margin-bottom:0; }
+  .pw-wrap { position: relative; margin-bottom: 8px; }
+  .pw-wrap input { padding-right: 42px; margin-bottom: 0; }
   .pw-eye {
-    position:absolute; right:4px; top:50%; transform:translateY(-50%);
-    background:transparent; border:none; color:var(--txt3); cursor:pointer;
-    width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:6px;
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    background: transparent; border: none; color: var(--txt-3); cursor: pointer;
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 7px;
   }
-  .pw-eye:hover { color:var(--txt); }
+  .pw-eye:hover { color: var(--txt); }
 
-  .prog { width:100%; height:6px; background:var(--bg); border-radius:999px; overflow:hidden; margin-top:8px; display:none; }
-  .prog-bar { height:100%; width:0%; background:var(--acc); transition:width .1s; }
-  .list { display:flex; flex-direction:column; gap:6px; }
+  .prog { width: 100%; height: 4px; background: var(--well); border-radius: 999px; overflow: hidden; margin-top: 10px; display: none; }
+  .prog-bar { height: 100%; width: 0%; background: var(--acc); transition: width .1s; }
+
+  .list { display: flex; flex-direction: column; gap: 6px; }
   .item {
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    background:var(--s2); border:1px solid var(--line); border-radius:var(--r-sm); padding:8px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: var(--r-sm); padding: 9px 11px;
   }
-  .item-meta { min-width:0; flex:1; }
-  .item-name { font-size:13px; font-weight:600; color:var(--txt); }
-  .item-sub { font-size:11.5px; color:var(--txt3); font-family:ui-monospace,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item-meta { min-width: 0; flex: 1; }
+  .item-name { font-size: 12.5px; font-weight: 600; color: var(--txt); }
+  .item-sub { font-size: 11px; color: var(--txt-3); font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
-  /* Settings Grouped Rows */
-  .kv-list { display:flex; flex-direction:column; }
+  /* ── Settings Rows ─────────────────────────────────────────── */
+  .kv-list { display: flex; flex-direction: column; }
   .kv-row {
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 12.5px;
   }
-  .kv-row:last-child { border-bottom:none; padding-bottom:0; }
-  .kv-row:first-child { padding-top:0; }
-  .kv-k { color:var(--txt2); }
-  .kv-v { font-family:ui-monospace,monospace; color:var(--txt); text-align:right; word-break:break-all; display:inline-flex; align-items:center; gap:6px; }
-  .bars { display:inline-flex; align-items:flex-end; gap:2px; height:12px; }
-  .bars span { width:3px; border-radius:1px; background:var(--line2); }
-  .bars span.on { background:var(--ok); }
+  .kv-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .kv-row:first-child { padding-top: 0; }
+  .kv-k { color: var(--txt-2); }
+  .kv-v {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px;
+    color: var(--txt); text-align: right; word-break: break-all;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .bars span { width: 3px; border-radius: 1px; background: var(--line-2); }
+  .bars span.on { background: var(--ok); }
   .file-box {
-    display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
-    padding:10px; border-radius:var(--r-sm); background:var(--bg); border:1px dashed var(--line2); margin-bottom:8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 12px; border-radius: var(--r-sm); background: var(--well);
+    border: 1px dashed var(--line-2); margin-bottom: 10px;
   }
-  .inline-err { color:var(--err); font-size:12px; margin-top:6px; display:none; }
-  .hint { font-size:12px; color:var(--txt3); line-height:1.45; }
+  .inline-err { color: #fca5a5; font-size: 12px; margin-top: 6px; display: none; }
+  .hint { font-size: 11.5px; color: var(--txt-3); line-height: 1.45; }
 
-  /* Non-ASCII Warning Chip */
   .warn-chip {
-    display:none; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
-    margin-top:8px; padding:7px 10px; border-radius:var(--r-sm);
-    background:var(--warn-soft); border:1px solid rgba(251,191,36,.35); color:#fde68a; font-size:12px;
+    display: none; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; padding: 8px 10px; border-radius: var(--r-sm);
+    background: var(--warn-soft); border: 1px solid rgba(245,158,11,.3); color: #fde68a; font-size: 12px;
   }
-  .warn-chip.show { display:flex; }
+  .warn-chip.show { display: flex; }
 
-  /* Fold */
-  details.fold { margin-top:10px; }
+  details.fold { margin-top: 12px; }
   details.fold summary {
-    cursor:pointer; font-size:12px; font-weight:600; color:var(--txt2); user-select:none;
-    display:inline-flex; align-items:center; gap:5px; list-style:none;
+    cursor: pointer; font-size: 12px; font-weight: 600; color: var(--txt-2); user-select: none;
+    display: inline-flex; align-items: center; gap: 6px; list-style: none;
   }
-  details.fold summary::-webkit-details-marker { display:none; }
-  details.fold[open] summary { margin-bottom:8px; color:var(--txt); }
+  details.fold summary::-webkit-details-marker { display: none; }
+  details.fold[open] summary { margin-bottom: 8px; color: var(--txt); }
 
-  /* Toast with optional Undo */
+  /* ── Toast & Reboot Interstitial ───────────────────────────── */
   #toast {
-    position:fixed; left:50%; bottom:calc(var(--bot-h) + env(safe-area-inset-bottom) + 12px);
-    transform:translateX(-50%) translateY(16px);
-    background:#1e2633; color:var(--txt); border:1px solid var(--line2);
-    padding:8px 14px; border-radius:999px; font-size:12.5px; font-weight:600;
-    opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:60;
-    display:flex; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(0,0,0,.5);
+    position: fixed; left: 50%; bottom: calc(var(--bot-h) + env(safe-area-inset-bottom) + 12px);
+    transform: translateX(-50%) translateY(14px);
+    background: #1c1c21; color: var(--txt); border: 1px solid var(--line-2);
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .15s ease, transform .15s ease; z-index: 60;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.6);
   }
-  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; }
-  #toast button { background:var(--acc-soft); color:#93c5fd; border:1px solid rgba(76,141,255,.4); border-radius:999px; padding:3px 9px; font-size:11.5px; font-weight:700; cursor:pointer; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; transition: opacity .22s var(--ease-out), transform .22s var(--ease-out); }
+  #toast button {
+    background: var(--acc-soft); color: #fdba74; border: 1px solid rgba(255,90,31,.45);
+    border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
 
-  /* Full-Screen Reboot / Rejoin Interstitial */
   #overlay {
-    display:none; position:fixed; inset:0; z-index:100;
-    background:rgba(7,9,12,.92); backdrop-filter:blur(10px);
-    align-items:center; justify-content:center; padding:20px; text-align:center;
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(9,9,11,.92); backdrop-filter: blur(12px);
+    align-items: center; justify-content: center; padding: 20px; text-align: center;
   }
-  #overlay.show { display:flex; }
-  .ov-card { max-width:380px; width:100%; background:var(--s1); border:1px solid var(--line2); border-radius:var(--r-lg); padding:24px; }
-  .ov-card h2 { margin:12px 0 6px; font-size:18px; }
-  .ov-card p { margin:0 0 14px; color:var(--txt2); font-size:13.5px; }
+  #overlay.show { display: flex; }
+  .ov-card {
+    max-width: 360px; width: 100%; background: var(--panel);
+    border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 26px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.65);
+  }
+  .ov-card h2 { margin: 12px 0 6px; font-size: 17px; letter-spacing: -.015em; }
+  .ov-card p { margin: 0 0 14px; color: var(--txt-2); font-size: 13px; }
 
-  /* Tablet (>= 640px): Top Navigation */
-  @media (min-width:640px) {
-    body { padding-bottom:28px; }
-    .st-txt { display:inline; }
+  /* ── Responsive Multi-Column Grids ─────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: start; }
+
+  /* Tablet / Desktop (>= 640px): Centered Pill Nav inside Top Bar */
+  @media (min-width: 640px) {
+    body { padding-bottom: 24px; }
+    .st-txt { display: inline; }
     .nav {
-      position:static; height:auto; padding:4px; margin:0 0 12px;
-      background:var(--s1); border:1px solid var(--line); border-radius:var(--r-md);
-      backdrop-filter:none;
+      position: fixed; top: 9px; bottom: auto; left: 50%; right: auto;
+      transform: translateX(-50%); z-index: 40;
+      height: 34px; padding: 3px; border: 1px solid var(--line);
+      background: var(--well); border-radius: 10px; backdrop-filter: none;
+      display: inline-flex; grid-template-columns: none; gap: 2px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.6);
     }
-    .tab { flex-direction:row; gap:7px; font-size:13px; padding:8px 10px; }
-    #toast { bottom:20px; }
+    .tab {
+      flex-direction: row; gap: 6px; font-size: 12px; padding: 5px 11px;
+      border-radius: 7px; white-space: nowrap;
+    }
+    .tab svg { width: 14px; height: 14px; }
+    #toast { bottom: 20px; }
   }
 
-  /* Desktop (>= 1024px) & iPad Landscape (>= 768px): 2-Column Control View */
-  @media (min-width:1024px), (min-width:768px) and (orientation:landscape) {
-    .nav { grid-template-columns:repeat(4,1fr); max-width:none; width:100%; }
-    .tab[data-tab="pad"] { display:none; }
-    .control-grid.show-both { display:grid; grid-template-columns:1.25fr 1fr; gap:14px; align-items:start; }
+  /* Desktop (>= 1024px) & iPad Landscape (>= 768px): 2-Column Hardware Console */
+  @media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) {
+    .shell { padding-top: 16px; }
+    .tab[data-tab="pad"] { display: none; }
+    .control-grid.show-both {
+      display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+      gap: 14px; align-items: stretch;
+    }
     .control-grid.show-both #pane-kbd,
-    .control-grid.show-both #pane-pad { display:block; }
-    .control-grid.show-both #pane-pad { position:sticky; top:calc(var(--top-h) + 12px); }
-    .pad-wrap { height:380px; }
+    .control-grid.show-both #pane-pad { display: flex; flex-direction: column; }
+    .control-grid.show-both #pane-kbd .deck,
+    .control-grid.show-both #pane-pad .deck { flex: 1; display: flex; flex-direction: column; margin-bottom: 0; }
+    .control-grid.show-both #pane-pad .pad-deck-sec { flex: 1; display: flex; flex-direction: column; }
+    .control-grid.show-both #pane-pad .pad-wrap { flex: 1; height: auto; min-height: 350px; max-height: none; }
+    .two-col { grid-template-columns: 1fr 1fr; gap: 14px; }
   }
 
-  @media (max-width:520px) {
-    .fn-grid { grid-template-columns:repeat(4,1fr); }
-    .sc-grid { grid-template-columns:repeat(3,1fr); }
-    .media-grid { grid-template-columns:repeat(4,1fr); }
-    .card-hd:has(.seg) { flex-wrap:wrap; row-gap:8px; }
-    .card-hd .seg { width:100%; display:grid; grid-template-columns:repeat(3,1fr); }
+  @media (max-width: 560px) {
+    .sc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .fn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .media-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .sec-hd:has(.seg) { flex-wrap: wrap; row-gap: 8px; }
+    .sec-hd .seg { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .pad-split { grid-template-columns: 1fr 1px 1fr; }
+    .pad-mid-btn, .pad-mid-div { display: none !important; }
+  }
+
+  /* ── Host Cockpit: host status, screen picker, task panels ─── */
+  .cockpit[hidden] { display: none; }
+  body.kbd-open .cockpit { display: none; }
+  .cockpit.compact .ck-body { display: none; }
+  .cockpit.compact .ck-host { border-bottom: none; }
+
+  .ck-host {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    transition: background .6s ease;
+  }
+  .ck-host.ceremony { background: linear-gradient(90deg, var(--ok-soft), transparent 70%); transition: none; }
+  .ck-host-l { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .ck-art { width: 104px; height: 32px; flex: none; overflow: visible; }
+  .ck-art .ck-chassis { fill: #1d1d22; stroke: var(--line-3); stroke-width: 1; }
+  .ck-art .ck-port { fill: #000; stroke: rgba(255,255,255,.28); stroke-width: .8; }
+  .ck-art .ck-pcb { fill: #0b0b0d; stroke: rgba(255,255,255,.2); stroke-width: .8; }
+  .ck-art .ck-chip { fill: #26262c; stroke: rgba(255,255,255,.14); stroke-width: .6; }
+  .ck-art .ck-pad { fill: #c9a24a; }
+  .ck-art .ck-conn { fill: #9a9aa3; }
+  .ck-art .ck-led { fill: var(--txt-3); }
+  .ck-board { transform: translateX(-6px); transition: transform .45s cubic-bezier(.2,.9,.25,1.15); }
+  .ck-host[data-state="off"] .ck-board { animation: ck-plug 2.8s cubic-bezier(.77,0,.175,1) 3; }
+  .ck-host[data-state="off"] .ck-led { fill: var(--acc); animation: pulse 1.2s ease-in-out infinite; }
+  .ck-host[data-state="on"] .ck-board, .ck-host[data-state="sleep"] .ck-board { transform: translateX(14px); }
+  .ck-host[data-state="on"] .ck-led { fill: var(--ok); filter: drop-shadow(0 0 3px var(--ok)); }
+  .ck-host[data-state="sleep"] .ck-led { fill: var(--warn); animation: pulse 2.4s ease-in-out infinite; }
+  .ck-host.ceremony .ck-board { animation: ck-recoil .5s cubic-bezier(.2,.9,.25,1.2); }
+  @keyframes ck-plug {
+    0%, 18% { transform: translateX(-6px); opacity: .55; }
+    55%, 82% { transform: translateX(14px); opacity: 1; }
+    100% { transform: translateX(-6px); opacity: .55; }
+  }
+  @keyframes ck-recoil { 0% { transform: translateX(4px); } 60% { transform: translateX(16px); } 100% { transform: translateX(14px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ck-host[data-state] .ck-board { animation: none !important; }
+    .ck-host[data-state="off"] .ck-board { transform: translateX(4px); }
+  }
+  .ck-host-t { font-size: 14.5px; font-weight: 650; letter-spacing: -.012em; color: var(--txt); }
+  .ck-host-s { font-size: 11.5px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ck-host-txt { min-width: 0; }
+  .ck-host-r { display: flex; align-items: center; gap: 6px; flex: none; }
+  .ck-host-r .seg button { padding: 4px 10px; }
+  .ck-host[data-state="sleep"] #ckWake { background: var(--warn-soft); border-color: rgba(245,158,11,.45); color: #fde68a; }
+
+  .ck-scen {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+  }
+  .ck-tile {
+    all: unset; box-sizing: border-box; cursor: pointer; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    padding: 8px 4px 7px; border-radius: 11px; text-align: center;
+    border: 1px solid transparent; color: var(--txt-3);
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease, transform .12s var(--ease-out);
+  }
+  .ck-tile:active { transform: scale(.97); }
+  .ck-tile:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .ck-tile[aria-pressed="true"] { color: var(--acc-2); background: var(--panel-2); border-color: var(--line-2); }
+  .ck-thumb { width: 100%; max-width: 52px; height: auto; display: block; flex: none; }
+  .ck-thumb .scr { fill: var(--well); stroke: var(--line-3); stroke-width: 1; }
+  .ck-thumb .ln { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .ck-thumb .f { fill: currentColor; }
+  .ck-thumb .dim { opacity: .4; }
+  .ck-tile b { font-size: 12px; font-weight: 600; color: var(--txt-2); letter-spacing: -.005em; }
+  .ck-tile[aria-pressed="true"] b { color: var(--txt); }
+
+  .ck-panel { padding: 14px; min-width: 0; }
+  .ck-hint { font-size: 12px; color: var(--txt-2); margin: 0 0 10px; }
+  .ck-hint b { color: var(--txt); font-weight: 600; }
+  .ck-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 7px; }
+  .ck-keys .btn { min-height: 42px; flex-direction: column; gap: 0; padding: 4px 6px; line-height: 1.2; }
+  .ck-keys .btn small { font-size: 10px; font-weight: 500; color: var(--txt-3); }
+  .ck-keys .btn-return small { color: rgba(255,255,255,.78); }
+  .ck-sub { margin: 14px 0 8px; }
+
+  .ck-pw {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+    padding: 5px 5px 5px 12px; background: var(--well);
+    border: 1px solid var(--line-2); border-radius: 12px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .ck-pw:focus-within { border-color: rgba(255,90,31,.55); box-shadow: 0 0 0 3px var(--acc-soft); }
+  .ck-pw > .i { color: var(--txt-3); }
+  .ck-pw input {
+    flex: 1; min-width: 0; height: 40px; background: transparent; border: 0; outline: 0;
+    color: var(--txt); font-size: 15px; letter-spacing: .04em; font-family: inherit;
+  }
+  .ck-pw input::placeholder { color: var(--txt-3); letter-spacing: 0; }
+  .ck-pw .btn-chip { min-height: 36px; padding: 0 10px; }
+  .ck-pw .btn-return { min-height: 40px; padding: 0 16px; }
+  @media (pointer: coarse) { .ck-pw input { font-size: 16px; } }
+
+  .ck-assist {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+    padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 12px;
+  }
+  .ck-assist > div { flex: 1 1 180px; min-width: 0; }
+  .ck-assist b { display: block; font-size: 12.5px; color: var(--txt); }
+  .ck-assist small { color: var(--txt-3); font-size: 11px; }
+  .ck-assist-k { display: flex; gap: 6px; }
+  .ck-assist .btn { min-height: 36px; flex: 1 0 auto; }
+
+  .ck-vendors {
+    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -14px 10px; padding: 0 14px 2px;
+  }
+  .ck-vendors::-webkit-scrollbar { display: none; }
+  .ck-chipbtn {
+    all: unset; box-sizing: border-box; cursor: pointer; white-space: nowrap; flex: none;
+    padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--line-2); color: var(--txt-2); background: var(--panel-2);
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  @media (hover: hover) and (pointer: fine) { .ck-chipbtn:hover { color: var(--txt); } }
+  .ck-chipbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .ck-chipbtn[aria-pressed="true"] { color: #fff; border-color: rgba(255,90,31,.6); background: var(--acc-soft); }
+  .ck-chipbtn small { font-weight: 500; color: var(--txt-3); margin-left: 4px; }
+  .ck-chipbtn[aria-pressed="true"] small { color: rgba(255,255,255,.7); }
+  .ck-bkeys { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+
+  .ck-bios { display: grid; grid-template-columns: auto auto; justify-content: space-around; align-items: center; gap: 14px; }
+  .ck-spam {
+    all: unset; box-sizing: border-box; cursor: pointer; position: relative;
+    width: clamp(120px, 34vw, 152px); aspect-ratio: 1; border-radius: 50%;
+    display: grid; place-items: center; text-align: center;
+    background: radial-gradient(circle at 50% 32%, #2c2c33, #141417 72%);
+    border: 1px solid var(--line-2);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 0 #050506, 0 12px 30px rgba(0,0,0,.5);
+    transition: transform .08s, background .2s, box-shadow .2s;
+  }
+  .ck-spam::before {
+    content: ''; position: absolute; inset: -8px; border-radius: 50%;
+    background: conic-gradient(var(--acc) calc(var(--p, 0) * 1turn), rgba(255,255,255,.07) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  }
+  .ck-spam:active { transform: translateY(2px); }
+  .ck-spam:focus-visible { outline: 2px solid var(--acc); outline-offset: 10px; }
+  .ck-spam b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -.02em; color: var(--txt); }
+  .ck-spam small { display: block; margin-top: 2px; font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--txt-3); }
+  .ck-spam.on {
+    background: radial-gradient(circle at 50% 32%, #ff6f38, #c43a09 76%);
+    border-color: rgba(255,155,115,.5);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 6px var(--acc-soft), 0 12px 30px rgba(255,90,31,.32);
+  }
+  .ck-spam.on b, .ck-spam.on small { color: #fff; }
+  .ck-dpad {
+    display: grid; gap: 6px; justify-content: center;
+    grid-template-columns: repeat(3, clamp(42px, 12vw, 54px));
+    grid-template-rows: repeat(3, clamp(40px, 11vw, 46px));
+  }
+  .ck-dpad .btn { min-height: 0; padding: 0; font-size: 11.5px; }
+  .ck-bios-note { margin: 12px 0 0; text-align: center; font-size: 11.5px; color: var(--txt-3); }
+
+  .ck-drive {
+    all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+    display: flex; align-items: center; gap: 14px; margin-bottom: 12px;
+    padding: 13px 16px; border-radius: 14px; border: 1px solid var(--line-2);
+    background: linear-gradient(180deg, #18181c, #111114);
+    transition: border-color .15s, box-shadow .2s;
+  }
+  @media (hover: hover) and (pointer: fine) { .ck-drive:hover { border-color: var(--line-3); } }
+  .ck-drive:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .ck-drive .ico { width: 42px; height: 42px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--acc-soft); color: var(--acc-2); }
+  .ck-drive b { display: block; font-size: 14px; color: var(--txt); }
+  .ck-drive small { display: block; font-size: 12px; color: var(--txt-2); }
+  .ck-drive kbd { margin-left: auto; font: 600 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--txt-3); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 7px; white-space: nowrap; }
+  .ck-drive.on { border-color: rgba(255,90,31,.6); box-shadow: 0 0 0 4px var(--acc-soft); }
+  .ck-drive.on .ico { background: var(--acc); color: #fff; }
+  @media (pointer: coarse) { .ck-drive { display: none; } }
+  @media (pointer: fine) { .ck-touch-only { display: none; } }
+
+  @media (max-width: 420px) {
+    .ck-host { flex-wrap: wrap; }
+    .ck-host-l { flex: 1 1 100%; }
+    .ck-host-r { flex: 1 1 100%; }
+    .ck-host-r .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+    .ck-assist-k { flex: 1 1 100%; }
+    .ck-art { width: 84px; }
+    .ck-scen { gap: 4px; padding: 8px 10px; }
+  }
+  @media (min-width: 768px) {
+    .ck-tile { flex-direction: row; gap: 10px; padding: 7px 10px; justify-content: flex-start; }
+    .ck-thumb { width: 44px; }
+    .ck-panel { padding: 14px 16px; }
   }
 </style>
 </head>
 <body>
 
-<!-- Inline Monochrome SVG Icon Sprite (Lucide-derived, 1.75px stroke, currentColor) -->
+<!-- Inline Monochrome SVG Icon Sprite (1.75px stroke, currentColor) -->
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
-  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
-  <symbol id="i-pad" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M12 15v5"/></symbol>
+  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M6 8.5h.01M10 8.5h.01M14 8.5h.01M18 8.5h.01M8 12.5h.01M12 12.5h.01M16 12.5h.01M7 16h10"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15h18M12 15v5"/></symbol>
   <symbol id="i-paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
-  <symbol id="i-macro" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 15 4-4-4-4M13 15h4"/></symbol>
+  <symbol id="i-macro" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m7 15 4-4-4-4M13 15h4"/></symbol>
   <symbol id="i-cfg" viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
   <symbol id="i-usb" viewBox="0 0 24 24"><circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5M21 3l-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5M10 14l5 2 3.5-3.5M18 12l1-1 1 1-1 1Z"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.859a10 10 0 0 1 14 0M8.5 16.429a5 5 0 0 1 7 0"/></symbol>
@@ -522,34 +990,60 @@
   <symbol id="i-click" viewBox="0 0 24 24"><path d="M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
 </svg>
 
-<!-- Fixed Top Status Bar -->
+<!-- Unified Machined Top Deck (with inline Navigation on Tablet/Desktop) -->
 <header class="topbar">
   <div class="tb-in">
-    <div class="brand">
-      <span id="connDot" class="dot" aria-hidden="true"></span>
-      <span>ESP-KVM</span>
-      <div class="status-icons">
-        <span id="stUsbChip" class="st-ico" title="USB HID Status">
-          <svg class="i xs"><use href="#i-usb"/></svg><span class="st-txt" id="stUsbTxt">USB</span>
+    <div class="brand-wrap">
+      <div class="brand">
+        <span class="brand-mark"><svg class="i sm"><use href="#i-kbd"/></svg></span>
+        <span>ESP<span class="brand-sep">·</span>KVM</span>
+      </div>
+      <div class="telemetry">
+        <span id="stUsbChip" class="pill-stat" title="USB HID Status">
+          <span id="connDot" class="led" aria-hidden="true"></span>
+          <span class="st-txt" id="stUsbTxt">USB</span>
         </span>
-        <span id="stCapsChip" class="st-ico warn" style="display:none" title="Caps Lock On">
+        <span id="stCapsChip" class="pill-stat warn" style="display:none" title="Caps Lock On">
           <svg class="i xs"><use href="#i-caps"/></svg><span class="st-txt">CAPS</span>
         </span>
-        <span id="stAwakeChip" class="st-ico acc" style="display:none" title="Keep-Awake On">
+        <span id="stAwakeChip" class="pill-stat acc" style="display:none" title="Keep-Awake On">
           <svg class="i xs"><use href="#i-awake"/></svg><span class="st-txt">AWAKE</span>
         </span>
-        <span id="latChip" class="st-ico num" style="display:none">--ms</span>
+        <span id="latChip" class="pill-stat mono num" style="display:none">--ms</span>
       </div>
     </div>
-    <button type="button" class="btn btn-panic" onclick="releaseAll()" aria-label="Release all held keys and mouse buttons">
-      <svg class="i sm"><use href="#i-release"/></svg><span>Release</span>
-    </button>
+
+    <div class="tb-right">
+      <button type="button" class="btn btn-panic" onclick="releaseAll()" aria-label="Release all held keys and mouse buttons">
+        <svg class="i sm"><use href="#i-release"/></svg><span>Release</span>
+      </button>
+    </div>
   </div>
 </header>
 
-<!-- Persistent Banners -->
+<nav class="nav" role="tablist" aria-label="ESP-KVM sections">
+  <button type="button" class="tab" role="tab" data-tab="kbd" aria-selected="true" onclick="switchTab('kbd')">
+    <svg class="i"><use href="#i-kbd"/></svg><span id="kbdTabLabel">Keyboard</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="pad" aria-selected="false" onclick="switchTab('pad')">
+    <svg class="i"><use href="#i-pad"/></svg><span>Trackpad</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="paste" aria-selected="false" onclick="switchTab('paste')">
+    <svg class="i"><use href="#i-paste"/></svg><span>Paste</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="macro" aria-selected="false" onclick="switchTab('macro')">
+    <svg class="i"><use href="#i-macro"/></svg><span>Macros</span>
+  </button>
+  <button type="button" class="tab" role="tab" data-tab="cfg" aria-selected="false" onclick="switchTab('cfg')">
+    <svg class="i"><use href="#i-cfg"/></svg><span>Settings</span>
+  </button>
+</nav>
+
+<!-- Persistent Alert Strips -->
 <div class="banners">
   <div id="discBanner" class="banner err" role="alert">
     <div class="banner-l"><svg class="i sm"><use href="#i-wifi-off"/></svg><span id="discMsg">Disconnected — rejoin ESP-KVM Wi-Fi</span></div>
@@ -561,203 +1055,274 @@
   </div>
   <div id="defPassBanner" class="banner warn">
     <button type="button" class="banner-link" onclick="switchTab('cfg')">
-      <svg class="i xs"><use href="#i-alert"/></svg><span>Default Wi-Fi password</span><span class="banner-cta">Change ›</span>
+      <svg class="i xs"><use href="#i-alert"/></svg><span>Default Wi-Fi password active</span><span class="banner-cta">Change ›</span>
     </button>
     <button type="button" class="banner-x" onclick="dismissPassWarn()" aria-label="Dismiss default password warning"><svg class="i xs"><use href="#i-x"/></svg></button>
   </div>
 </div>
 
 <main class="shell">
-  <!-- Navigation (Bottom on phone, Top on tablet/desktop) -->
-  <nav class="nav" role="tablist" aria-label="ESP-KVM sections">
-    <button type="button" class="tab" role="tab" data-tab="kbd" aria-selected="true" onclick="switchTab('kbd')">
-      <svg class="i"><use href="#i-kbd"/></svg><span id="kbdTabLabel">Keyboard</span>
-    </button>
-    <button type="button" class="tab" role="tab" data-tab="pad" aria-selected="false" onclick="switchTab('pad')">
-      <svg class="i"><use href="#i-pad"/></svg><span>Trackpad</span>
-    </button>
-    <button type="button" class="tab" role="tab" data-tab="paste" aria-selected="false" onclick="switchTab('paste')">
-      <svg class="i"><use href="#i-paste"/></svg><span>Paste</span>
-    </button>
-    <button type="button" class="tab" role="tab" data-tab="macro" aria-selected="false" onclick="switchTab('macro')">
-      <svg class="i"><use href="#i-macro"/></svg><span>Macros</span>
-    </button>
-    <button type="button" class="tab" role="tab" data-tab="cfg" aria-selected="false" onclick="switchTab('cfg')">
-      <svg class="i"><use href="#i-cfg"/></svg><span>Settings</span>
-    </button>
-  </nav>
+  <!-- HOST COCKPIT: who we're plugged into + what's on its screen -->
+  <section id="cockpit" class="deck cockpit send-area" aria-label="Host cockpit">
+    <div id="ckHost" class="ck-host" data-state="off">
+      <div class="ck-host-l">
+        <svg class="ck-art" viewBox="0 0 120 36" aria-hidden="true">
+          <rect class="ck-chassis" x="92" y="2" width="27" height="32" rx="5"/>
+          <rect class="ck-port" x="93.5" y="14.5" width="8" height="7" rx="2.2"/>
+          <g class="ck-board">
+            <rect class="ck-conn" x="66" y="14" width="16" height="8" rx="2.4"/>
+            <rect class="ck-pcb" x="6" y="7" width="62" height="22" rx="3"/>
+            <rect class="ck-chip" x="28" y="10.5" width="17" height="15" rx="1.6"/>
+            <rect class="ck-pad" x="10" y="9" width="2.4" height="2.4" rx=".6"/>
+            <rect class="ck-pad" x="10" y="24.6" width="2.4" height="2.4" rx=".6"/>
+            <rect class="ck-pad" x="52" y="9" width="2.4" height="2.4" rx=".6"/>
+            <rect class="ck-pad" x="52" y="24.6" width="2.4" height="2.4" rx=".6"/>
+            <circle class="ck-led" cx="58" cy="18" r="2.6"/>
+          </g>
+        </svg>
+        <div class="ck-host-txt">
+          <div id="ckHostT" class="ck-host-t">Looking for ESP·KVM…</div>
+          <div id="ckHostS" class="ck-host-s">Join the ESP-KVM Wi-Fi to begin</div>
+        </div>
+      </div>
+      <div class="ck-host-r">
+        <div class="seg" id="ckOs" role="group" aria-label="Host type">
+          <button type="button" data-os="mac" aria-pressed="true">Mac</button>
+          <button type="button" data-os="win" aria-pressed="false">PC</button>
+        </div>
+        <button type="button" id="ckWake" class="btn btn-chip" data-act="wake" title="Wake the host from sleep">
+          <svg class="i xs"><use href="#i-power"/></svg><span>Wake</span>
+        </button>
+      </div>
+    </div>
 
-  <!-- CONTROL VIEW (Keyboard + Trackpad merge side-by-side at >=1024px) -->
+    <div class="ck-body">
+      <div class="ck-scen" role="group" aria-label="What's on the host screen?">
+        <button type="button" class="ck-tile" data-scene="login" aria-pressed="true">
+          <svg class="ck-thumb" viewBox="0 0 64 40" aria-hidden="true">
+            <rect class="scr" x=".5" y=".5" width="63" height="39" rx="4"/>
+            <circle class="ln" cx="32" cy="14" r="5"/>
+            <rect class="ln" x="19" y="24" width="26" height="7" rx="3.5"/>
+            <circle class="f" cx="25" cy="27.5" r="1.1"/><circle class="f" cx="29" cy="27.5" r="1.1"/><circle class="f" cx="33" cy="27.5" r="1.1"/><circle class="f" cx="37" cy="27.5" r="1.1"/>
+          </svg>
+          <b>Login</b>
+        </button>
+        <button type="button" class="ck-tile" data-scene="setup" aria-pressed="false">
+          <svg class="ck-thumb" viewBox="0 0 64 40" aria-hidden="true">
+            <rect class="scr" x=".5" y=".5" width="63" height="39" rx="4"/>
+            <path class="ln" d="M22 11h20M18 17h28M24 22h16"/>
+            <rect class="ln" x="23" y="28" width="18" height="6" rx="3"/>
+          </svg>
+          <b>Setup</b>
+        </button>
+        <button type="button" class="ck-tile" data-scene="bios" aria-pressed="false">
+          <svg class="ck-thumb" viewBox="0 0 64 40" aria-hidden="true">
+            <rect class="scr" x=".5" y=".5" width="63" height="39" rx="4"/>
+            <path class="ln dim" d="M8 8h48"/>
+            <rect class="f dim" x="8" y="13" width="48" height="6" rx="1"/>
+            <path class="ln" d="M10 16h18"/>
+            <path class="ln dim" d="M10 24h22M10 30h14"/>
+            <path class="ln" d="M44 24h8M44 30h8"/>
+          </svg>
+          <b>BIOS</b>
+        </button>
+        <button type="button" class="ck-tile" data-scene="desk" aria-pressed="false">
+          <svg class="ck-thumb" viewBox="0 0 64 40" aria-hidden="true">
+            <rect class="scr" x=".5" y=".5" width="63" height="39" rx="4"/>
+            <path class="ln dim" d="M4 5.5h56"/>
+            <rect class="ln" x="12" y="10" width="26" height="16" rx="2"/>
+            <rect class="ln dim" x="26" y="15" width="26" height="14" rx="2"/>
+            <rect class="ln" x="20" y="32" width="24" height="4" rx="2"/>
+          </svg>
+          <b>Desktop</b>
+        </button>
+      </div>
+      <div id="ckPanel" class="ck-panel" aria-live="off"></div>
+    </div>
+  </section>
+
+  <!-- CONTROL CONSOLE (Side-by-side Hardware Decks at >= 1024px & iPad Landscape) -->
   <div id="controlGrid" class="control-grid show-both send-area">
-    <!-- KEYBOARD PANE -->
+    <!-- LEFT DECK: KEYBOARD CONSOLE -->
     <section id="pane-kbd" class="pane active" role="tabpanel">
-      <div class="card">
-        <div class="card-hd">
-          <span>Live Keyboard Capture</span>
-          <div class="cap-meta-slot">
-            <span id="netChip" class="mono">192.168.4.1</span>
-            <span id="hudLast" class="mono" aria-live="polite"></span>
+      <div class="deck">
+        <!-- Zone 1: OLED Live Capture Display -->
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Live Input</span>
+            <div class="cap-hd-r">
+              <div class="cap-meta-slot">
+                <span id="netChip" class="mono">192.168.4.1</span>
+                <span id="hudLast" class="mono" aria-live="polite"></span>
+              </div>
+              <button type="button" id="kbdMaskBtn" class="btn btn-chip" onpointerdown="event.preventDefault();toggleEchoMask();" aria-label="Show or hide typed echo"><svg class="i xs"><use href="#i-eye"/></svg></button>
+              <button type="button" id="kbdDoneBtn" class="btn btn-chip" onpointerdown="event.preventDefault();capEl.blur();">Done</button>
+            </div>
           </div>
-          <div class="row" style="gap:5px;">
-            <button type="button" id="kbdMaskBtn" class="btn btn-chip" onpointerdown="event.preventDefault();toggleEchoMask();" aria-label="Show or hide typed echo"><svg class="i xs"><use href="#i-eye"/></svg></button>
-            <button type="button" id="kbdDoneBtn" class="btn btn-chip" onpointerdown="event.preventDefault();capEl.blur();">Done</button>
-          </div>
-        </div>
-        <div id="capSurface" class="cap-surface">
-          <textarea id="capture" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-            aria-label="Live keyboard capture surface"></textarea>
-          <div class="cap-idle">
-            <svg class="i lg"><use href="#i-kbd"/></svg>
-            <div style="font-weight:600;color:var(--txt);"><span class="hint-fine">Click here to type into host</span><span class="hint-touch">Tap here to type into host</span></div>
-            <small>Mac, Windows, Linux &amp; BIOS — raw USB HID scan codes</small>
-          </div>
-          <div class="cap-live">
-            <span class="live-pill"><span class="live-dot pulse"></span>LIVE</span>
-            <div id="hudChips" class="hud-chips"><span class="hint">Listening for keystrokes...</span></div>
-            <div id="hudEcho" class="hud-echo"></div>
-            <small class="hint-fine" style="color:var(--txt3);">Click outside to release</small>
-            <small class="hint-touch" style="color:var(--txt3);">Tap Done to release</small>
-          </div>
-        </div>
-        <div id="resRow" class="res-row"></div>
-      </div>
 
-      <div class="card">
-        <div class="card-hd">
-          <span>Modifiers &amp; Core Keys</span>
-        </div>
-        <div class="mod-grid">
-          <button type="button" class="btn btn-toggle" data-mod="0x08" id="btnModGui" onclick="toggleMod(this)">
-            <svg class="i sm"><use href="#i-cmd"/></svg><span>Cmd</span>
-          </button>
-          <button type="button" class="btn btn-toggle" data-mod="0x04" id="btnModAlt" onclick="toggleMod(this)">
-            <svg class="i sm"><use href="#i-opt"/></svg><span>Opt</span>
-          </button>
-          <button type="button" class="btn btn-toggle" data-mod="0x01" onclick="toggleMod(this)">
-            <svg class="i sm"><use href="#i-ctrl"/></svg><span>Ctrl</span>
-          </button>
-          <button type="button" class="btn btn-toggle" data-mod="0x02" onclick="toggleMod(this)">
-            <svg class="i sm"><use href="#i-shift"/></svg><span>Shift</span>
-          </button>
-        </div>
-        <div class="core-grid">
-          <button type="button" class="btn btn-key" onclick="tap(0,0x29,'Esc')">Esc</button>
-          <button type="button" class="btn btn-key" onclick="tap(0,0x2B,'Tab')" aria-label="Tab">
-            <svg class="i xs"><use href="#i-tab"/></svg><span>Tab</span>
-          </button>
-          <button type="button" class="btn btn-key" onclick="tap(0,0x2A,'Backspace')" aria-label="Backspace">
-            <svg class="i sm"><use href="#i-bksp"/></svg><span>Back</span>
-          </button>
-          <button type="button" class="btn btn-primary" onclick="tap(0,0x28,'Return')" aria-label="Return">
-            <svg class="i sm"><use href="#i-ret"/></svg><span>Return</span>
-          </button>
-        </div>
-        <div class="hint" style="margin-top:8px;font-size:11px;">Tap modifier = next key · Double-tap = lock</div>
-      </div>
-
-      <div class="card">
-        <div class="card-hd">
-          <span>Shortcuts &amp; Navigation</span>
-          <div class="seg" id="osSeg" role="group" aria-label="Target OS">
-            <button type="button" data-os="mac" aria-pressed="true" onclick="setOs('mac')">Mac</button>
-            <button type="button" data-os="win" aria-pressed="false" onclick="setOs('win')">Win / Linux</button>
-            <button type="button" data-os="bios" aria-pressed="false" onclick="setOs('bios')">BIOS / Fn</button>
+          <div id="capSurface" class="cap-surface">
+            <textarea id="capture" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+              aria-label="Live keyboard capture surface"></textarea>
+            <div class="cap-idle">
+              <div class="cap-idle-ico"><svg class="i"><use href="#i-kbd"/></svg></div>
+              <div class="cap-idle-t"><span class="hint-fine">Click to capture keyboard</span><span class="hint-touch">Tap to type into host</span></div>
+              <small class="mono">RAW USB HID · MAC · WIN · LINUX · BIOS</small>
+            </div>
+            <div class="cap-live">
+              <span class="live-pill"><span class="live-dot pulse"></span>LIVE HID</span>
+              <div id="hudChips" class="hud-chips"><span class="hint">Listening for keystrokes…</span></div>
+              <div id="hudEcho" class="hud-echo"></div>
+              <small class="hint-fine" style="color:var(--txt-3);font-size:11px;">Click outside to release capture</small>
+              <small class="hint-touch" style="color:var(--txt-3);font-size:11px;">Tap Done to release</small>
+            </div>
           </div>
         </div>
-        <div id="scContainer"></div>
 
-        <div class="arrows-wrap">
-          <div class="arrows">
-            <button type="button" class="btn btn-key up" onclick="tap(0,0x52,'Up')" aria-label="Arrow Up"><svg class="i"><use href="#i-up"/></svg></button>
-            <button type="button" class="btn btn-key left" onclick="tap(0,0x50,'Left')" aria-label="Arrow Left"><svg class="i"><use href="#i-left"/></svg></button>
-            <button type="button" class="btn btn-key down" onclick="tap(0,0x51,'Down')" aria-label="Arrow Down"><svg class="i"><use href="#i-down"/></svg></button>
-            <button type="button" class="btn btn-key right" onclick="tap(0,0x4F,'Right')" aria-label="Arrow Right"><svg class="i"><use href="#i-right"/></svg></button>
+        <!-- Zone 2: Tactile Modifiers & Core Keys -->
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Modifiers &amp; Core</span>
+            <span class="hint" style="font-size:11px;">Tap = latch · Double-tap = lock</span>
           </div>
-          <div class="nav-keys">
-            <button type="button" class="btn btn-chip span2" onclick="tap(0,0x2C,'Space')">Space</button>
-            <button type="button" class="btn btn-chip" onclick="tap(0,0x4C,'Forward Delete')" aria-label="Forward Delete"><svg class="i xs flip"><use href="#i-bksp"/></svg>Del</button>
-            <button type="button" class="btn btn-chip" onclick="tap(0,0x39,'Caps Lock')" aria-label="Caps Lock"><svg class="i xs"><use href="#i-caps"/></svg>Caps</button>
-            <button type="button" class="btn btn-chip" onclick="tap(0,0x4A,'Home')">Home</button>
-            <button type="button" class="btn btn-chip" onclick="tap(0,0x4D,'End')">End</button>
-            <button type="button" class="btn btn-chip" onclick="tap(0,0x4B,'Page Up')">PgUp</button>
-            <button type="button" class="btn btn-chip" onclick="tap(0,0x4E,'Page Down')">PgDn</button>
+          <div class="mod-grid">
+            <button type="button" class="btn btn-toggle" data-mod="0x08" id="btnModGui" onclick="toggleMod(this)">
+              <svg class="i sm"><use href="#i-cmd"/></svg><span>Cmd</span>
+            </button>
+            <button type="button" class="btn btn-toggle" data-mod="0x04" id="btnModAlt" onclick="toggleMod(this)">
+              <svg class="i sm"><use href="#i-opt"/></svg><span>Opt</span>
+            </button>
+            <button type="button" class="btn btn-toggle" data-mod="0x01" onclick="toggleMod(this)">
+              <svg class="i sm"><use href="#i-ctrl"/></svg><span>Ctrl</span>
+            </button>
+            <button type="button" class="btn btn-toggle" data-mod="0x02" onclick="toggleMod(this)">
+              <svg class="i sm"><use href="#i-shift"/></svg><span>Shift</span>
+            </button>
+          </div>
+          <div class="core-grid">
+            <button type="button" class="btn btn-key" onclick="tap(0,0x29,'Esc')">Esc</button>
+            <button type="button" class="btn btn-key" onclick="tap(0,0x2B,'Tab')" aria-label="Tab">
+              <svg class="i xs"><use href="#i-tab"/></svg><span>Tab</span>
+            </button>
+            <button type="button" class="btn btn-key" onclick="tap(0,0x2A,'Backspace')" aria-label="Backspace">
+              <svg class="i sm"><use href="#i-bksp"/></svg><span>Back</span>
+            </button>
+            <button type="button" class="btn btn-return" onclick="tap(0,0x28,'Return')" aria-label="Return">
+              <svg class="i sm"><use href="#i-ret"/></svg><span>Return</span>
+            </button>
           </div>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="card-hd"><span>Media &amp; Display</span></div>
-        <div class="media-grid">
-          <button type="button" class="btn btn-key" onclick="media(0x00B6,'Previous')" aria-label="Previous Track"><svg class="i sm"><use href="#i-prev"/></svg></button>
-          <button type="button" class="btn btn-key" onclick="media(0x00CD,'Play/Pause')" aria-label="Play or Pause"><svg class="i sm"><use href="#i-playpause"/></svg></button>
-          <button type="button" class="btn btn-key" onclick="media(0x00B5,'Next')" aria-label="Next Track"><svg class="i sm"><use href="#i-next"/></svg></button>
-          <button type="button" class="btn btn-key" onclick="media(0x00E2,'Mute')" aria-label="Mute"><svg class="i sm"><use href="#i-mute"/></svg></button>
-          <button type="button" class="btn btn-key" onclick="media(0x00EA,'Vol Down')" aria-label="Volume Down"><svg class="i sm"><use href="#i-vol-"/></svg></button>
-          <button type="button" class="btn btn-key" onclick="media(0x00E9,'Vol Up')" aria-label="Volume Up"><svg class="i sm"><use href="#i-vol+"/></svg></button>
-          <button type="button" class="btn btn-key" onclick="media(0x0070,'Brightness Down')" aria-label="Brightness Down"><svg class="i sm"><use href="#i-dim"/></svg><span class="media-sub">−</span></button>
-          <button type="button" class="btn btn-key" onclick="media(0x006F,'Brightness Up')" aria-label="Brightness Up"><svg class="i sm"><use href="#i-bright"/></svg><span class="media-sub">+</span></button>
+        <!-- Zone 3: OS Shortcut Matrix + Navigation Cluster -->
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Shortcuts &amp; Nav</span>
+            <div class="seg" id="fnSeg" role="group" aria-label="Key set">
+              <button type="button" data-fn="0" aria-pressed="true" onclick="setFn(false)">Shortcuts</button>
+              <button type="button" data-fn="1" aria-pressed="false" onclick="setFn(true)">F-keys</button>
+            </div>
+          </div>
+          <div id="scContainer"></div>
+
+          <div class="arrows-wrap">
+            <div class="arrows">
+              <button type="button" class="btn btn-key up" onclick="tap(0,0x52,'Up')" aria-label="Arrow Up"><svg class="i"><use href="#i-up"/></svg></button>
+              <button type="button" class="btn btn-key left" onclick="tap(0,0x50,'Left')" aria-label="Arrow Left"><svg class="i"><use href="#i-left"/></svg></button>
+              <button type="button" class="btn btn-key down" onclick="tap(0,0x51,'Down')" aria-label="Arrow Down"><svg class="i"><use href="#i-down"/></svg></button>
+              <button type="button" class="btn btn-key right" onclick="tap(0,0x4F,'Right')" aria-label="Arrow Right"><svg class="i"><use href="#i-right"/></svg></button>
+            </div>
+            <div class="nav-keys">
+              <button type="button" class="btn btn-key span2" onclick="tap(0,0x2C,'Space')">Space</button>
+              <button type="button" class="btn btn-key" onclick="tap(0,0x4C,'Forward Delete')" aria-label="Forward Delete"><svg class="i xs flip"><use href="#i-bksp"/></svg>Del</button>
+              <button type="button" class="btn btn-key" onclick="tap(0,0x39,'Caps Lock')" aria-label="Caps Lock"><svg class="i xs"><use href="#i-caps"/></svg>Caps</button>
+              <button type="button" class="btn btn-chip" onclick="tap(0,0x4A,'Home')">Home</button>
+              <button type="button" class="btn btn-chip" onclick="tap(0,0x4D,'End')">End</button>
+              <button type="button" class="btn btn-chip" onclick="tap(0,0x4B,'Page Up')">PgUp</button>
+              <button type="button" class="btn btn-chip" onclick="tap(0,0x4E,'Page Down')">PgDn</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zone 4: Media & Display Function Strip -->
+        <div class="deck-sec tight">
+          <div class="sec-hd" style="margin-bottom:8px;"><span class="sec-lbl">Media &amp; Display</span></div>
+          <div class="media-grid">
+            <button type="button" class="btn btn-key" onclick="media(0x00B6,'Previous')" aria-label="Previous Track"><svg class="i sm"><use href="#i-prev"/></svg></button>
+            <button type="button" class="btn btn-key" onclick="media(0x00CD,'Play/Pause')" aria-label="Play or Pause"><svg class="i sm"><use href="#i-playpause"/></svg></button>
+            <button type="button" class="btn btn-key" onclick="media(0x00B5,'Next')" aria-label="Next Track"><svg class="i sm"><use href="#i-next"/></svg></button>
+            <button type="button" class="btn btn-key" onclick="media(0x00E2,'Mute')" aria-label="Mute"><svg class="i sm"><use href="#i-mute"/></svg></button>
+            <button type="button" class="btn btn-key" onclick="media(0x00EA,'Vol Down')" aria-label="Volume Down"><svg class="i sm"><use href="#i-vol-"/></svg></button>
+            <button type="button" class="btn btn-key" onclick="media(0x00E9,'Vol Up')" aria-label="Volume Up"><svg class="i sm"><use href="#i-vol+"/></svg></button>
+            <button type="button" class="btn btn-key" onclick="media(0x0070,'Brightness Down')" aria-label="Brightness Down"><svg class="i sm"><use href="#i-dim"/></svg><span class="media-sub">−</span></button>
+            <button type="button" class="btn btn-key" onclick="media(0x006F,'Brightness Up')" aria-label="Brightness Up"><svg class="i sm"><use href="#i-bright"/></svg><span class="media-sub">+</span></button>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- TRACKPAD PANE -->
+    <!-- RIGHT DECK: GLASS TRACKPAD & KEEP-AWAKE -->
     <section id="pane-pad" class="pane" role="tabpanel">
-      <div class="card">
-        <div class="card-hd">
-          <span>Trackpad</span>
-          <span style="text-transform:none;letter-spacing:0;font-weight:500;">
-            <span class="hint-fine">Click · Drag · Wheel=scroll</span>
-            <span class="hint-touch">Tap=click · Hold=drag · 2-finger=scroll/right</span>
-          </span>
-        </div>
-        <div id="padWrap" class="pad-wrap">
-          <div id="padArea" aria-label="Touchpad cursor surface">
-            <span id="padMode" class="pad-mode">Move</span>
-            <div id="padHalo" class="pad-halo"></div>
-            <svg class="i lg" style="opacity:.4;margin-bottom:4px;"><use href="#i-click"/></svg>
-            <div style="font-size:12.5px;color:var(--txt3);">Drag to move cursor</div>
+      <div class="deck">
+        <div class="deck-sec pad-deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Precision Trackpad</span>
+            <span class="hint" style="font-size:11px;">
+              <span class="hint-fine">Drag · Click · Wheel</span>
+              <span class="hint-touch">Tap=click · Hold=drag · 2F=scroll</span>
+            </span>
           </div>
-          <div class="pad-split">
-            <button type="button" onclick="enqueueEv('MC 1')">Left Click</button>
-            <div class="pad-div"></div>
-            <button type="button" onclick="enqueueEv('MC 2')">Right Click</button>
-          </div>
-        </div>
-        <div class="row pad-actions" style="margin-top:8px;justify-content:space-between;">
-          <button type="button" class="btn btn-toggle" id="dragLockBtn" onclick="toggleDragLock()">
-            <svg class="i sm"><use href="#i-unlock"/></svg><span>Drag Lock</span>
-          </button>
-          <div class="row">
-            <button type="button" class="btn btn-chip" onclick="enqueueEv('MM 0 0 4 0')" aria-label="Scroll Up"><span>Scroll</span><svg class="i sm"><use href="#i-up"/></svg></button>
-            <button type="button" class="btn btn-chip" onclick="enqueueEv('MM 0 0 -4 0')" aria-label="Scroll Down"><span>Scroll</span><svg class="i sm"><use href="#i-down"/></svg></button>
-            <button type="button" class="btn btn-chip" onclick="enqueueEv('MC 4')">Middle</button>
-          </div>
-        </div>
-        <div class="slider-row">
-          <span>Speed</span>
-          <input type="range" id="sensSlider" min="0.5" max="3.0" step="0.1" value="1.6" oninput="setSens(this.value)" aria-label="Pointer speed">
-          <span id="sensVal" class="mono num" style="min-width:34px;text-align:right;">1.6x</span>
-          <button type="button" class="btn btn-chip" id="invScrollBtn" onclick="toggleInvertScroll()">Invert Scroll</button>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="card-hd">
-          <span>Keep-Awake Jiggler (On-Chip)</span>
-          <span id="jiggleInfo" class="mono num">OFF</span>
-        </div>
-        <div class="row" style="justify-content:space-between;">
-          <div class="seg" id="jigSeg" role="group" aria-label="Keep-Awake interval">
-            <button type="button" data-sec="15" aria-pressed="false" onclick="setJiggleInterval(15)">15s</button>
-            <button type="button" data-sec="30" aria-pressed="true" onclick="setJiggleInterval(30)">30s</button>
-            <button type="button" data-sec="60" aria-pressed="false" onclick="setJiggleInterval(60)">60s</button>
+          <div id="padWrap" class="pad-wrap">
+            <div id="padArea" aria-label="Touchpad cursor surface">
+              <span id="padMode" class="pad-mode">Move</span>
+              <div id="padHalo" class="pad-halo"></div>
+              <svg class="i lg" style="opacity:.25;margin-bottom:4px;"><use href="#i-click"/></svg>
+              <div class="mono" style="font-size:11px;letter-spacing:.04em;opacity:.45;">TOUCH SURFACE</div>
+            </div>
+            <div class="pad-split">
+              <button type="button" onclick="enqueueEv('MC 1')">Left</button>
+              <div class="pad-div pad-mid-div"></div>
+              <button type="button" class="pad-mid-btn" onclick="enqueueEv('MC 4')">Mid</button>
+              <div class="pad-div"></div>
+              <button type="button" onclick="enqueueEv('MC 2')">Right</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-toggle" id="jiggleBtn" onclick="toggleJiggle()">
-            <svg class="i sm"><use href="#i-awake"/></svg><span>Off</span>
-          </button>
+
+          <div class="pad-ctrl">
+            <button type="button" class="btn btn-toggle" id="dragLockBtn" onclick="toggleDragLock()">
+              <svg class="i sm"><use href="#i-unlock"/></svg><span>Drag Lock</span>
+            </button>
+            <div class="row">
+              <button type="button" class="btn btn-chip" onclick="enqueueEv('MM 0 0 4 0')" aria-label="Scroll Up"><span>Scroll</span><svg class="i xs"><use href="#i-up"/></svg></button>
+              <button type="button" class="btn btn-chip" onclick="enqueueEv('MM 0 0 -4 0')" aria-label="Scroll Down"><span>Scroll</span><svg class="i xs"><use href="#i-down"/></svg></button>
+              <button type="button" class="btn btn-chip" id="invScrollBtn" onclick="toggleInvertScroll()">Invert</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <span class="sec-lbl" style="margin:0;">Speed</span>
+            <input type="range" id="sensSlider" min="0.5" max="3.0" step="0.1" value="1.6" oninput="setSens(this.value)" aria-label="Pointer speed">
+            <span id="sensVal" class="mono num" style="min-width:34px;text-align:right;color:var(--txt);font-weight:600;">1.6x</span>
+          </div>
         </div>
-        <div class="hint" style="margin-top:8px;">
-          Nudges +1/-1 px directly on the ESP32 even after closing your browser. Short-press the board's physical <b>BOOT</b> button to toggle.
+
+        <div class="deck-sec tight">
+          <div class="sec-hd" style="margin-bottom:8px;">
+            <span class="sec-lbl">Keep-Awake Jiggler</span>
+            <span id="jiggleInfo" class="mono num hint">OFF</span>
+          </div>
+          <div class="row" style="justify-content:space-between;">
+            <div class="seg" id="jigSeg" role="group" aria-label="Keep-Awake interval">
+              <button type="button" data-sec="15" aria-pressed="false" onclick="setJiggleInterval(15)">15s</button>
+              <button type="button" data-sec="30" aria-pressed="true" onclick="setJiggleInterval(30)">30s</button>
+              <button type="button" data-sec="60" aria-pressed="false" onclick="setJiggleInterval(60)">60s</button>
+            </div>
+            <button type="button" class="btn btn-toggle" id="jiggleBtn" onclick="toggleJiggle()" style="min-width:88px;">
+              <svg class="i sm"><use href="#i-awake"/></svg><span>Off</span>
+            </button>
+          </div>
+          <div class="hint" style="margin-top:8px;">
+            Runs on-chip (+1/−1 px) even after closing this tab. Short-press board <b>BOOT</b> to toggle.
+          </div>
         </div>
       </div>
     </section>
@@ -765,161 +1330,189 @@
 
   <!-- PASTE PANE -->
   <section id="pane-paste" class="pane send-area" role="tabpanel">
-    <div class="card">
-      <div class="card-hd">
-        <span>Paste &amp; Type Text (US Layout)</span>
-        <span id="pasteMeta" class="mono num">0 chars</span>
-      </div>
-      <textarea id="paste" class="editor mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-        placeholder="Paste Wi-Fi password, Apple ID, email, or command..." oninput="onPasteInput()"></textarea>
-      <div id="nonAsciiWarn" class="warn-chip">
-        <span id="nonAsciiMsg"></span>
-        <button type="button" class="btn btn-chip" onclick="normalizePaste()">Normalize to ASCII</button>
-      </div>
-      <div class="row" style="margin-top:10px;justify-content:space-between;">
-        <div class="seg" id="spdSeg" role="group" aria-label="Typing speed">
-          <button type="button" data-ms="6" aria-pressed="false" onclick="setSpeed(6)">Fast</button>
-          <button type="button" data-ms="12" aria-pressed="true" onclick="setSpeed(12)">Normal</button>
-          <button type="button" data-ms="28" aria-pressed="false" onclick="setSpeed(28)">Safe / BIOS</button>
+    <div class="two-col">
+      <div class="deck">
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Paste &amp; Type (US Layout)</span>
+            <span id="pasteMeta" class="mono num hint">0 chars</span>
+          </div>
+          <textarea id="paste" class="editor mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+            placeholder="Paste Wi-Fi password, Apple ID, email, or shell command…" oninput="onPasteInput()"></textarea>
+          <div id="nonAsciiWarn" class="warn-chip">
+            <span id="nonAsciiMsg"></span>
+            <button type="button" class="btn btn-chip" onclick="normalizePaste()">Normalize to ASCII</button>
+          </div>
+          <div class="row" style="margin-top:12px;justify-content:space-between;">
+            <div class="seg" id="spdSeg" role="group" aria-label="Typing speed">
+              <button type="button" data-ms="6" aria-pressed="false" onclick="setSpeed(6)">Fast</button>
+              <button type="button" data-ms="12" aria-pressed="true" onclick="setSpeed(12)">Normal</button>
+              <button type="button" data-ms="28" aria-pressed="false" onclick="setSpeed(28)">Safe / BIOS</button>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-chip" onclick="clearPaste()">Clear</button>
+              <button type="button" class="btn btn-primary" id="typeBtn" onclick="sendPaste(false)">
+                <svg class="i sm"><use href="#i-type"/></svg><span>Type Text</span>
+              </button>
+              <button type="button" class="btn btn-return" id="typeRetBtn" onclick="sendPaste(true)">
+                <svg class="i sm"><use href="#i-ret"/></svg><span>+ Return</span>
+              </button>
+            </div>
+          </div>
+          <div class="prog" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
         </div>
-        <div class="row">
-          <button type="button" class="btn btn-chip" onclick="clearPaste()">Clear</button>
-          <button type="button" class="btn btn-primary" id="typeBtn" onclick="sendPaste(false)">
-            <svg class="i sm"><use href="#i-type"/></svg><span>Type Text</span>
-          </button>
-          <button type="button" class="btn btn-key" id="typeRetBtn" onclick="sendPaste(true)">
-            <svg class="i sm"><use href="#i-ret"/></svg><span>+ Return</span>
-          </button>
-        </div>
       </div>
-      <div class="prog" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
-    </div>
 
-    <div class="card">
-      <div class="card-hd"><span>Quick Snippets (Stored Locally)</span></div>
-      <div class="list" id="snipList"></div>
-      <details class="fold" id="snipAdd">
-        <summary><svg class="i sm"><use href="#i-plus"/></svg> Save current Paste box as a snippet</summary>
-        <div class="row">
-          <input type="text" id="snipName" placeholder="Label (e.g. Wi-Fi Pass, Apple ID)" style="flex:1;min-width:150px;margin:0;">
-          <button type="button" class="btn btn-primary" onclick="saveSnippet()">Save</button>
+      <div class="deck">
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Quick Snippets</span>
+            <span class="hint">Stored in browser</span>
+          </div>
+          <div class="list" id="snipList"></div>
+          <details class="fold" id="snipAdd">
+            <summary><svg class="i sm"><use href="#i-plus"/></svg> Save current Paste box as a snippet</summary>
+            <div class="row">
+              <input type="text" id="snipName" placeholder="Label (e.g. Wi-Fi Pass, Apple ID)" style="flex:1;min-width:150px;margin:0;">
+              <button type="button" class="btn btn-primary" onclick="saveSnippet()">Save</button>
+            </div>
+          </details>
         </div>
-      </details>
+      </div>
     </div>
   </section>
 
   <!-- MACROS PANE -->
   <section id="pane-macro" class="pane send-area" role="tabpanel">
-    <div class="card">
-      <div class="card-hd"><span>Starter Setup Recipes</span></div>
-      <div class="list" id="presetList"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-hd">
-        <span>Macro Script Editor</span>
-        <span id="macroStatus" class="mono num">Ready</span>
-      </div>
-      <div class="row" style="margin-bottom:8px;">
-        <button type="button" class="btn btn-chip" onclick="insMacro('STRING ')">STRING</button>
-        <button type="button" class="btn btn-chip" onclick="insMacro('STRINGLN ')">STRINGLN</button>
-        <button type="button" class="btn btn-chip" onclick="insMacro('DELAY 500')">DELAY 500</button>
-        <button type="button" class="btn btn-chip" onclick="insMacro('KEY CMD SPACE')">KEY CMD SPACE</button>
-        <button type="button" class="btn btn-chip" onclick="insMacro('ENTER')">ENTER</button>
-        <button type="button" class="btn btn-chip" onclick="insMacro('REPEAT 5')">REPEAT</button>
-      </div>
-      <textarea id="macroSrc" class="editor mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-        placeholder="KEY GUI SPACE&#10;DELAY 450&#10;STRINGLN terminal&#10;DELAY 900&#10;STRINGLN ipconfig getifaddr en0"></textarea>
-      <div class="prog" id="macroProgWrap"><div class="prog-bar" id="macroProgBar"></div></div>
-      <div class="row" style="margin-top:10px;justify-content:space-between;">
-        <span class="hint">Includes 3s focus countdown before sending keys</span>
-        <button type="button" class="btn btn-primary" id="macroRunBtn" onclick="onMacroRunClick()">
-          <svg class="i sm"><use href="#i-play"/></svg><span>Run Macro</span>
-        </button>
-      </div>
-      <details class="fold" id="macroSaveFold">
-        <summary><svg class="i sm"><use href="#i-plus"/></svg> Save macro locally</summary>
-        <div class="row">
-          <input type="text" id="macroName" placeholder="Macro name" style="flex:1;min-width:150px;margin:0;">
-          <button type="button" class="btn btn-primary" onclick="saveMacro()">Save</button>
+    <div class="two-col">
+      <div class="deck">
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Starter Setup Recipes</span>
+            <span class="hint">3s safety countdown</span>
+          </div>
+          <div class="list" id="presetList"></div>
         </div>
-      </details>
-      <div class="list" id="macroList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="deck">
+        <div class="deck-sec">
+          <div class="sec-hd">
+            <span class="sec-lbl">Macro Script Editor</span>
+            <span id="macroStatus" class="mono num hint">Ready</span>
+          </div>
+          <div class="row" style="margin-bottom:9px;">
+            <button type="button" class="btn btn-chip mono" onclick="insMacro('STRING ')">STRING</button>
+            <button type="button" class="btn btn-chip mono" onclick="insMacro('STRINGLN ')">STRINGLN</button>
+            <button type="button" class="btn btn-chip mono" onclick="insMacro('DELAY 500')">DELAY</button>
+            <button type="button" class="btn btn-chip mono" onclick="insMacro('KEY CMD SPACE')">KEY</button>
+            <button type="button" class="btn btn-chip mono" onclick="insMacro('ENTER')">ENTER</button>
+            <button type="button" class="btn btn-chip mono" onclick="insMacro('REPEAT 5')">REPEAT</button>
+          </div>
+          <textarea id="macroSrc" class="editor mono" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+            placeholder="KEY GUI SPACE&#10;DELAY 450&#10;STRINGLN terminal&#10;DELAY 900&#10;STRINGLN ipconfig getifaddr en0"></textarea>
+          <div class="prog" id="macroProgWrap"><div class="prog-bar" id="macroProgBar"></div></div>
+          <div class="row" style="margin-top:11px;justify-content:space-between;">
+            <span class="hint">3s focus countdown before sending keys</span>
+            <button type="button" class="btn btn-primary" id="macroRunBtn" onclick="onMacroRunClick()">
+              <svg class="i sm"><use href="#i-play"/></svg><span>Run Macro</span>
+            </button>
+          </div>
+          <details class="fold" id="macroSaveFold">
+            <summary><svg class="i sm"><use href="#i-plus"/></svg> Save macro locally</summary>
+            <div class="row">
+              <input type="text" id="macroName" placeholder="Macro name" style="flex:1;min-width:150px;margin:0;">
+              <button type="button" class="btn btn-primary" onclick="saveMacro()">Save</button>
+            </div>
+          </details>
+          <div class="list" id="macroList" style="margin-top:10px;"></div>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- SETTINGS PANE -->
   <section id="pane-cfg" class="pane" role="tabpanel">
-    <div class="card">
-      <div class="card-hd"><span>Device Status</span><span id="stVer" class="mono">v1.2.0</span></div>
-      <div class="kv-list">
-        <div class="kv-row"><span class="kv-k">USB HID</span><span class="kv-v" id="stUsb">--</span></div>
-        <div class="kv-row"><span class="kv-k">Hotspot AP</span><span class="kv-v" id="stAp">ESP-KVM (192.168.4.1)</span></div>
-        <div class="kv-row"><span class="kv-k">Home Wi-Fi</span><span class="kv-v" id="stSta">Not configured</span></div>
-        <div class="kv-row"><span class="kv-k">mDNS URL</span><span class="kv-v">http://esp-kvm.local</span></div>
-        <div class="kv-row"><span class="kv-k">AP Clients</span><span class="kv-v num" id="stClients">0</span></div>
-        <div class="kv-row"><span class="kv-k">Free Heap</span><span class="kv-v num" id="stHeap">--</span></div>
-      </div>
-    </div>
+    <div class="two-col">
+      <div>
+        <div class="deck">
+          <div class="deck-sec">
+            <div class="sec-hd"><span class="sec-lbl">Device Telemetry</span><span id="stVer" class="mono hint">v2.0.0</span></div>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-k">USB HID</span><span class="kv-v" id="stUsb">--</span></div>
+              <div class="kv-row"><span class="kv-k">Hotspot AP</span><span class="kv-v" id="stAp">ESP-KVM (192.168.4.1)</span></div>
+              <div class="kv-row"><span class="kv-k">Home Wi-Fi</span><span class="kv-v" id="stSta">Not configured</span></div>
+              <div class="kv-row"><span class="kv-k">mDNS URL</span><span class="kv-v">http://esp-kvm.local</span></div>
+              <div class="kv-row"><span class="kv-k">AP Clients</span><span class="kv-v num" id="stClients">0</span></div>
+              <div class="kv-row"><span class="kv-k">Free Heap</span><span class="kv-v num" id="stHeap">--</span></div>
+            </div>
+          </div>
 
-    <div class="card">
-      <div class="card-hd"><span>Home Wi-Fi (2.4 GHz, Optional)</span></div>
-      <div class="hint" style="margin-bottom:8px;">Join your 2.4 GHz Wi-Fi to reach <b>http://esp-kvm.local</b> without switching networks. The local hotspot stays active as fallback.</div>
-      <input type="text" id="wifiSsid" placeholder="Home Wi-Fi SSID (2.4 GHz)" style="margin-bottom:8px;">
-      <div class="pw-wrap">
-        <input type="password" id="wifiPass" autocomplete="current-password" placeholder="Wi-Fi Password">
-        <button type="button" class="pw-eye" onclick="togglePw('wifiPass',this)" aria-label="Toggle password visibility"><svg class="i sm"><use href="#i-eye"/></svg></button>
-      </div>
-      <div class="row">
-        <button type="button" class="btn btn-primary" onclick="saveWifi(false)">Save &amp; Connect</button>
-        <button type="button" class="btn btn-danger" onclick="saveWifi(true)">Forget Home Wi-Fi</button>
-      </div>
-    </div>
+          <div class="deck-sec">
+            <div class="sec-hd"><span class="sec-lbl">Hardware Controls</span></div>
+            <div class="row">
+              <button type="button" class="btn btn-panic" onclick="releaseAll()"><svg class="i sm"><use href="#i-release"/></svg>Release All</button>
+              <button type="button" class="btn btn-danger" onclick="enterFlashMode()"><svg class="i sm"><use href="#i-power"/></svg>Reboot to USB Flash Mode</button>
+            </div>
+            <div class="hint" style="margin-top:9px;">
+              USB Flash Mode disconnects HID and exposes a USB serial port for re-flashing via <b>ESP Web Tools</b> or <code class="mono">esptool</code>.
+            </div>
+          </div>
+        </div>
 
-    <div class="card">
-      <div class="card-hd"><span>Hotspot Credentials</span></div>
-      <input type="text" id="apSsid" placeholder="Hotspot SSID (e.g. ESP-KVM)" style="margin-bottom:8px;">
-      <div class="pw-wrap">
-        <input type="password" id="apPass" autocomplete="new-password" minlength="8" placeholder="New WPA2 Password (min 8 chars)" oninput="validateAp()">
-        <button type="button" class="pw-eye" onclick="togglePw('apPass',this)" aria-label="Toggle password visibility"><svg class="i sm"><use href="#i-eye"/></svg></button>
+        <div class="deck">
+          <div class="deck-sec">
+            <div class="sec-hd"><span class="sec-lbl">Firmware Update (Web OTA)</span></div>
+            <div class="file-box">
+              <input type="file" id="otaFile" accept=".bin" onchange="onOtaFile()" style="margin:0;border:none;padding:0;background:transparent;font-size:12.5px;color:var(--txt-2);">
+              <span id="otaFileMeta" class="mono num hint"></span>
+            </div>
+            <div id="otaErr" class="inline-err"></div>
+            <div class="row">
+              <button type="button" class="btn btn-primary" id="otaBtn" disabled onclick="uploadOta()">
+                <svg class="i sm"><use href="#i-upload"/></svg><span>Upload &amp; Flash</span>
+              </button>
+              <span id="otaMsg" class="hint num"></span>
+            </div>
+            <div class="prog" id="otaProgWrap"><div class="prog-bar" id="otaProgBar"></div></div>
+          </div>
+        </div>
       </div>
-      <div id="apErr" class="inline-err"></div>
-      <div class="row" style="margin-top:4px;">
-        <button type="button" class="btn btn-primary" id="saveApBtn" onclick="saveAp()">Update Hotspot &amp; Reboot</button>
-      </div>
-      <div class="hint" style="margin-top:8px;">Forgot your password? Hold the physical <b>BOOT</b> button on the ESP32-S3 for 5 seconds to reset network defaults.</div>
-    </div>
 
-    <div class="card">
-      <div class="card-hd"><span>Firmware Update (Web OTA)</span></div>
-      <div class="file-box">
-        <input type="file" id="otaFile" accept=".bin" onchange="onOtaFile()" style="margin:0;border:none;padding:0;background:transparent;font-size:13px;">
-        <span id="otaFileMeta" class="mono num hint"></span>
-      </div>
-      <div id="otaErr" class="inline-err"></div>
-      <div class="row">
-        <button type="button" class="btn btn-primary" id="otaBtn" disabled onclick="uploadOta()">
-          <svg class="i sm"><use href="#i-upload"/></svg><span>Upload &amp; Flash</span>
-        </button>
-        <span id="otaMsg" class="hint num"></span>
-      </div>
-      <div class="prog" id="otaProgWrap"><div class="prog-bar" id="otaProgBar"></div></div>
-    </div>
+      <div class="deck">
+        <div class="deck-sec">
+          <div class="sec-hd"><span class="sec-lbl">Home Wi-Fi (2.4 GHz, Optional)</span></div>
+          <div class="hint" style="margin-bottom:10px;">Join your 2.4 GHz Wi-Fi to reach <b>http://esp-kvm.local</b> without switching networks. The local hotspot stays active as fallback.</div>
+          <input type="text" id="wifiSsid" placeholder="Home Wi-Fi SSID (2.4 GHz)" style="margin-bottom:8px;">
+          <div class="pw-wrap">
+            <input type="password" id="wifiPass" autocomplete="current-password" placeholder="Wi-Fi Password">
+            <button type="button" class="pw-eye" onclick="togglePw('wifiPass',this)" aria-label="Toggle password visibility"><svg class="i sm"><use href="#i-eye"/></svg></button>
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <button type="button" class="btn btn-primary" onclick="saveWifi(false)">Save &amp; Connect</button>
+            <button type="button" class="btn btn-danger" onclick="saveWifi(true)">Forget Wi-Fi</button>
+          </div>
+        </div>
 
-    <div class="card">
-      <div class="card-hd"><span>Hardware Controls</span></div>
-      <div class="row">
-        <button type="button" class="btn btn-panic" onclick="releaseAll()"><svg class="i sm"><use href="#i-release"/></svg>Release All</button>
-        <button type="button" class="btn btn-danger" onclick="enterFlashMode()"><svg class="i sm"><use href="#i-power"/></svg>Reboot to USB Flash Mode</button>
-      </div>
-      <div class="hint" style="margin-top:8px;">
-        USB Flash Mode disconnects the HID keyboard and exposes a USB serial port for re-flashing via <b>ESP Web Tools</b> or <code>esptool</code>.
+        <div class="deck-sec">
+          <div class="sec-hd"><span class="sec-lbl">Hotspot Credentials</span></div>
+          <input type="text" id="apSsid" placeholder="Hotspot SSID (e.g. ESP-KVM)" style="margin-bottom:8px;">
+          <div class="pw-wrap">
+            <input type="password" id="apPass" autocomplete="new-password" minlength="8" placeholder="New WPA2 Password (min 8 chars)" oninput="validateAp()">
+            <button type="button" class="pw-eye" onclick="togglePw('apPass',this)" aria-label="Toggle password visibility"><svg class="i sm"><use href="#i-eye"/></svg></button>
+          </div>
+          <div id="apErr" class="inline-err"></div>
+          <div class="row" style="margin-top:4px;">
+            <button type="button" class="btn btn-primary" id="saveApBtn" onclick="saveAp()">Update Hotspot &amp; Reboot</button>
+          </div>
+          <div class="hint" style="margin-top:9px;">Forgot your password? Hold the physical <b>BOOT</b> button on the ESP32-S3 for 5 seconds to reset network defaults.</div>
+        </div>
       </div>
     </div>
   </section>
 </main>
 
-<!-- iPhone / Mobile Soft-Keyboard Accessory Capsule (6 mod/nav + divider + 4 arrows) -->
+<!-- iPhone / Mobile Soft-Keyboard Accessory Capsule -->
 <div id="accBar" role="toolbar" aria-label="Quick keys">
   <button type="button" class="btn btn-key" data-hid="0x29" data-label="Esc" aria-label="Escape">esc</button>
   <button type="button" class="btn btn-key" data-hid="0x2B" data-label="Tab" aria-label="Tab">⇥</button>
@@ -943,8 +1536,8 @@
 <!-- Reboot / Rejoin Interstitial -->
 <div id="overlay" role="dialog" aria-modal="true">
   <div class="ov-card">
-    <svg class="i lg spin" style="color:var(--acc);width:32px;height:32px;"><use href="#i-spin"/></svg>
-    <h2 id="ovTitle">Rebooting ESP-KVM...</h2>
+    <svg class="i lg spin" style="color:var(--acc);width:30px;height:30px;"><use href="#i-spin"/></svg>
+    <h2 id="ovTitle">Rebooting ESP·KVM…</h2>
     <p id="ovDesc">Waiting for device to come back online.</p>
     <div id="ovSub" class="mono num hint"></div>
   </div>
@@ -991,7 +1584,7 @@ const SHORTCUTS = {
   mac: [
     [['cmd','Space'], 0x08, 0x2C], [['cmd','Tab'], 0x08, 0x2B], [['cmd','C'], 0x08, 0x06], [['cmd','V'], 0x08, 0x19],
     [['cmd','X'], 0x08, 0x1B], [['cmd','A'], 0x08, 0x04], [['cmd','Z'], 0x08, 0x1D], [['cmd','W'], 0x08, 0x1A],
-    [['cmd','Q'], 0x08, 0x14], [['lock','Lock'], 0x09, 0x14], [['opt','Esc'], 0x0C, 0x29], [[null,'Setup: Z','macOS Keyboard Setup Assistant: press key next to Left Shift'], 0x00, 0x1D]
+    [['cmd','Q'], 0x08, 0x14], [['lock','Lock'], 0x09, 0x14], [['opt','Esc'], 0x0C, 0x29], [[null,'Setup Z','macOS Keyboard Setup Assistant: press key next to Left Shift'], 0x00, 0x1D]
   ],
   win: [
     [['win','Start'], 0x08, 0x00], [[null,'Alt+Tab'], 0x04, 0x2B], [[null,'Ctrl+C'], 0x01, 0x06], [[null,'Ctrl+V'], 0x01, 0x19],
@@ -1005,22 +1598,6 @@ const SHORTCUTS = {
   ]
 };
 
-const RESERVED = {
-  mac: [
-    [['cmd','Space'], 0x08, 0x2C, 'Cmd+Space'],
-    [['cmd','Tab'],   0x08, 0x2B, 'Cmd+Tab'],
-    [['cmd','W'],     0x08, 0x1A, 'Cmd+W'],
-    [['cmd','Q'],     0x08, 0x14, 'Cmd+Q']
-  ],
-  win: [
-    [[null,'Alt+Tab'], 0x04, 0x2B, 'Alt+Tab'],
-    [[null,'Ctrl+W'],  0x01, 0x1A, 'Ctrl+W'],
-    [[null,'Alt+F4'],  0x04, 0x3D, 'Alt+F4'],
-    [['win','Win'],    0x08, 0x00, 'Win']
-  ],
-  bios: []
-};
-
 const RECIPES = [
   { id:'macTerm', os:'Mac', name:'Open Terminal', src:'KEY GUI SPACE\nDELAY 450\nSTRINGLN terminal' },
   { id:'macIp',   os:'Mac', name:'Open Terminal & Show IP', src:'KEY GUI SPACE\nDELAY 450\nSTRINGLN terminal\nDELAY 900\nSTRINGLN ipconfig getifaddr en0; ipconfig getifaddr en1' },
@@ -1028,7 +1605,7 @@ const RECIPES = [
   { id:'biosF2',  os:'BIOS', name:'Spam F2 / Del on Boot', src:'F2\nDELAY 120\nDEL\nDELAY 120\nREPEAT 25' }
 ];
 
-// Single serialized HID queue (ev + type strictly ordered!)
+// Single serialized FIFO HID queue
 let hidQueue = [];
 let hidBusy = false;
 
@@ -1081,7 +1658,10 @@ let dragLocked = false;
 let invertScroll = localStorage.getItem('kvm_inv') === '1';
 let typeDelay = parseInt(localStorage.getItem('kvm_spd') || '12', 10);
 let sensitivity = parseFloat(localStorage.getItem('kvm_sens') || '1.6');
+// Host OS is mac|win; the old 'bios' value now means win + F-key grid
 let currentOs = localStorage.getItem('kvm_os') || 'mac';
+let fnMode = localStorage.getItem('kvm_fn') === '1' || currentOs === 'bios';
+if (currentOs === 'bios') currentOs = 'win';
 let jiggleOn = false, jiggleSec = 30;
 let typingActive = false, typeAbort = false;
 let macroRunning = false, macroAbort = false;
@@ -1148,7 +1728,6 @@ function toast(msg, actionLabel, actionFn) {
   toastTimer = setTimeout(() => t.classList.remove('show'), actionFn ? 4500 : 2200);
 }
 
-// Navigation + Desktop / iPad Landscape 2-column Control mode
 function isTwoCol() {
   return window.matchMedia('(min-width:1024px), (min-width:768px) and (orientation:landscape)').matches;
 }
@@ -1162,9 +1741,12 @@ function switchTab(id) {
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + id));
   document.getElementById('controlGrid').classList.toggle('show-both', id === 'kbd' || id === 'pad');
+  const ck = document.getElementById('cockpit');
+  ck.hidden = !(id === 'kbd' || id === 'pad');
+  ck.classList.toggle('compact', id === 'pad' && !isTwoCol());
 }
 
-// Modifiers (1-tap arm, double-tap lock)
+// Modifiers (1-tap latch, double-tap lock)
 function syncModButtons() {
   document.querySelectorAll('button[data-mod]').forEach(b => {
     const m = parseInt(b.dataset.mod, 16);
@@ -1178,11 +1760,9 @@ function toggleMod(btn) {
   const m = parseInt(btn.dataset.mod, 16);
   const now = Date.now();
   if (lockedMods & m) {
-    lockedMods &= ~m;
-    armedMods &= ~m;
+    lockedMods &= ~m; armedMods &= ~m;
   } else if ((armedMods & m) && lastModTap.m === m && (now - lastModTap.t) < 420) {
-    lockedMods |= m;
-    armedMods &= ~m;
+    lockedMods |= m; armedMods &= ~m;
   } else if (armedMods & m) {
     armedMods &= ~m;
   } else {
@@ -1230,53 +1810,43 @@ function renderHud() {
   if (allMods & 0x02) chips.push('Shift');
   heldCodes.forEach(c => chips.push(c.replace(/^Key|^Digit/, '')));
   if (chips.length === 0) {
-    hudChips.innerHTML = '<span class="hint">Listening for keystrokes...</span>';
+    hudChips.innerHTML = '<span class="hint">Listening for keystrokes…</span>';
   } else {
     hudChips.innerHTML = chips.map(c => '<span class="kchip">' + c + '</span>').join('');
   }
 }
 
+function setFn(on) {
+  fnMode = on;
+  localStorage.setItem('kvm_fn', on ? '1' : '0');
+  setOs(currentOs);
+}
+
 function setOs(os) {
   currentOs = os;
   localStorage.setItem('kvm_os', os);
-  document.querySelectorAll('#osSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.os === os)));
   document.getElementById('btnModGui').innerHTML = I(os === 'mac' ? 'cmd' : 'win') + '<span>' + (os === 'mac' ? 'Cmd' : 'Win') + '</span>';
   document.getElementById('btnModAlt').innerHTML = I('opt') + '<span>' + (os === 'mac' ? 'Opt' : 'Alt') + '</span>';
   const accGui = document.getElementById('accModGui');
   const accAlt = document.getElementById('accModAlt');
   if (accGui) { accGui.textContent = os === 'mac' ? '⌘' : '⊞'; accGui.setAttribute('aria-label', os === 'mac' ? 'Command' : 'Windows'); }
-  if (accAlt) { accAlt.textContent = os === 'mac' ? '⌥' : 'Alt'; accAlt.style.fontSize = os === 'mac' ? '16px' : '11.5px'; accAlt.setAttribute('aria-label', os === 'mac' ? 'Option' : 'Alt'); }
+  if (accAlt) { accAlt.textContent = os === 'mac' ? '⌥' : 'Alt'; accAlt.style.fontSize = os === 'mac' ? '15px' : '11.5px'; accAlt.setAttribute('aria-label', os === 'mac' ? 'Option' : 'Alt'); }
   const wrap = document.getElementById('scContainer');
-  wrap.className = os === 'bios' ? 'fn-grid' : 'sc-grid';
+  wrap.className = fnMode ? 'fn-grid' : 'sc-grid';
   wrap.innerHTML = '';
-  SHORTCUTS[os].forEach(([spec, mod, hid]) => {
+  document.querySelectorAll('#fnSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.fn === '1') === fnMode)));
+  SHORTCUTS[fnMode ? 'bios' : os].forEach(([spec, mod, hid]) => {
     const [ico, label, tip] = spec;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn btn-chip';
+    b.className = 'btn btn-key';
     if (tip) b.title = tip;
     b.innerHTML = (ico ? I(ico, 'xs') : '') + '<span>' + label + '</span>';
     b.onclick = () => tap(mod, hid, label);
     wrap.appendChild(b);
   });
-  const resRow = document.getElementById('resRow');
-  resRow.innerHTML = '';
-  const rlist = RESERVED[os] || [];
-  if (rlist.length > 0) {
-    const lbl = document.createElement('span');
-    lbl.textContent = 'Not capturable:';
-    lbl.title = 'Your browser intercepts these shortcuts before the page receives them';
-    resRow.appendChild(lbl);
-    rlist.forEach(([spec, mod, hid, fullLabel]) => {
-      const [ico, label] = spec;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn btn-chip';
-      b.innerHTML = (ico ? I(ico, 'xs') : '') + '<span>' + label + '</span>';
-      b.onclick = () => tap(mod, hid, fullLabel);
-      resRow.appendChild(b);
-    });
-  }
+  document.querySelectorAll('#ckOs button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.os === 'mac') === (os === 'mac'))));
+  renderCockpit();
 }
 
 // Live Capture + iPhone soft keyboard e.key fallback + visualViewport accessory capsule
@@ -1379,7 +1949,7 @@ capEl.addEventListener('input', () => {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) sendReleaseAllSilent(); });
 
-// Trackpad: halo, click ripple, 400ms tap-and-hold drag, acceleration, smooth wheel
+// Trackpad
 const padWrap = document.getElementById('padWrap');
 const padArea = document.getElementById('padArea');
 const padMode = document.getElementById('padMode');
@@ -1394,8 +1964,8 @@ function showRipple(x, y) {
   r.className = 'pad-ripple';
   r.style.left = x + 'px'; r.style.top = y + 'px';
   padArea.appendChild(r);
-  requestAnimationFrame(() => { r.style.transform = 'translate(-50%,-50%) scale(1.3)'; r.style.opacity = '0'; });
-  setTimeout(() => r.remove(), 180);
+  requestAnimationFrame(() => { r.style.transform = 'translate(-50%,-50%) scale(1.35)'; r.style.opacity = '0'; });
+  setTimeout(() => r.remove(), 190);
 }
 
 function flushPad() {
@@ -1499,7 +2069,7 @@ function setSens(v) {
 function updateInvScrollBtn() {
   const b = document.getElementById('invScrollBtn');
   b.style.borderColor = invertScroll ? 'var(--acc)' : '';
-  b.style.color = invertScroll ? '#93c5fd' : '';
+  b.style.color = invertScroll ? '#fdba74' : '';
 }
 function toggleInvertScroll() {
   invertScroll = !invertScroll;
@@ -1512,10 +2082,11 @@ function toggleInvertScroll() {
 function renderJiggle(cnt) {
   const btn = document.getElementById('jiggleBtn');
   btn.classList.toggle('on', jiggleOn);
-  btn.innerHTML = I('awake') + '<span>' + (jiggleOn ? 'On' : 'Off') + '</span>';
+  btn.innerHTML = I('awake') + '<span>' + (jiggleOn ? 'Active' : 'Off') + '</span>';
   document.getElementById('stAwakeChip').style.display = jiggleOn ? '' : 'none';
   document.getElementById('jiggleInfo').textContent = jiggleOn ? ('ON · ' + jiggleSec + 's · ' + (cnt || 0) + ' nudges') : 'OFF';
   document.querySelectorAll('#jigSeg button').forEach(b => b.setAttribute('aria-pressed', String(parseInt(b.dataset.sec, 10) === jiggleSec)));
+  syncCkJiggle();
 }
 async function toggleJiggle() {
   jiggleOn = !jiggleOn;
@@ -1530,7 +2101,7 @@ async function setJiggleInterval(sec) {
   toast('Keep-Awake interval: ' + sec + 's');
 }
 
-// Paste + Non-ASCII Normalizer + Snippets (masked + Undo delete)
+// Paste + Non-ASCII Normalizer + Snippets
 function setSpeed(ms) {
   typeDelay = ms;
   localStorage.setItem('kvm_spd', String(ms));
@@ -1635,7 +2206,7 @@ function renderSnippets() {
   const list = document.getElementById('snipList');
   const snips = loadJson('kvm_snips');
   if (snips.length === 0) {
-    list.innerHTML = '<div class="hint">No saved snippets yet.</div>';
+    list.innerHTML = '<div class="hint">No saved snippets yet. Paste text on the left and save it for one-tap typing.</div>';
     return;
   }
   list.innerHTML = '';
@@ -1645,19 +2216,19 @@ function renderSnippets() {
     row.className = 'item';
     row.innerHTML = '<div class="item-meta"><div class="item-name"></div><div class="item-sub"></div></div>';
     row.querySelector('.item-name').textContent = s.name;
-    row.querySelector('.item-sub').textContent = rev ? (s.text.length > 42 ? s.text.slice(0, 42) + '...' : s.text) : '••••••••••••';
+    row.querySelector('.item-sub').textContent = rev ? (s.text.length > 42 ? s.text.slice(0, 42) + '…' : s.text) : '••••••••••••';
     const btns = document.createElement('div'); btns.className = 'row';
     const bEye = document.createElement('button'); bEye.type = 'button'; bEye.className = 'btn btn-chip';
     bEye.innerHTML = I(rev ? 'eye-off' : 'eye', 'xs'); bEye.setAttribute('aria-label', rev ? 'Hide snippet' : 'Show snippet');
     bEye.onclick = () => { if (rev) revealedSnips.delete(idx); else revealedSnips.add(idx); renderSnippets(); };
     const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'btn btn-primary';
-    b1.style.minHeight = '32px'; b1.innerHTML = I('type', 'xs') + '<span>Type</span>';
+    b1.style.minHeight = '30px'; b1.innerHTML = I('type', 'xs') + '<span>Type</span>';
     b1.onclick = () => typeTextChunked(s.text, false);
     const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn btn-chip';
     b2.innerHTML = I('ret', 'xs'); b2.setAttribute('aria-label', 'Type and press Return');
     b2.onclick = () => typeTextChunked(s.text + '\n', false);
     const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn btn-danger';
-    bDel.style.minHeight = '32px'; bDel.style.padding = '0 8px'; bDel.innerHTML = I('trash', 'xs');
+    bDel.style.minHeight = '30px'; bDel.style.padding = '0 8px'; bDel.innerHTML = I('trash', 'xs');
     bDel.setAttribute('aria-label', 'Delete snippet');
     bDel.onclick = () => {
       const arr = loadJson('kvm_snips');
@@ -1690,7 +2261,7 @@ function saveSnippet() {
   toast('Saved "' + name + '"');
 }
 
-// Macros (3s countdown, Run/Stop in place, recipes, syntax chips)
+// Macros
 function renderPresets() {
   const list = document.getElementById('presetList');
   list.innerHTML = '';
@@ -1702,7 +2273,7 @@ function renderPresets() {
     row.querySelector('.item-sub').textContent = r.src.replace(/\n/g, ' ; ');
     const btns = document.createElement('div'); btns.className = 'row';
     const bRun = document.createElement('button'); bRun.type = 'button'; bRun.className = 'btn btn-primary';
-    bRun.style.minHeight = '32px'; bRun.innerHTML = I('play', 'xs') + '<span>Run</span>';
+    bRun.style.minHeight = '30px'; bRun.innerHTML = I('play', 'xs') + '<span>Run</span>';
     bRun.onclick = () => runMacro(r.src);
     const bEdit = document.createElement('button'); bEdit.type = 'button'; bEdit.className = 'btn btn-chip';
     bEdit.innerHTML = I('edit', 'xs') + '<span>Edit</span>';
@@ -1790,10 +2361,9 @@ async function runMacro(srcOverride) {
   pWrap.style.display = 'block';
   pBar.style.width = '0%';
 
-  // 3-second safety countdown
   for (let s = 3; s >= 1; s--) {
     if (macroAbort) break;
-    st.textContent = 'Running in ' + s + '...';
+    st.textContent = 'Running in ' + s + '…';
     await sleep(1000);
   }
 
@@ -1827,13 +2397,13 @@ function renderMacros() {
     row.querySelector('.item-sub').textContent = m.src.replace(/\n/g, ' ; ').slice(0, 48);
     const btns = document.createElement('div'); btns.className = 'row';
     const bRun = document.createElement('button'); bRun.type = 'button'; bRun.className = 'btn btn-primary';
-    bRun.style.minHeight = '32px'; bRun.innerHTML = I('play', 'xs') + '<span>Run</span>';
+    bRun.style.minHeight = '30px'; bRun.innerHTML = I('play', 'xs') + '<span>Run</span>';
     bRun.onclick = () => runMacro(m.src);
     const bEdit = document.createElement('button'); bEdit.type = 'button'; bEdit.className = 'btn btn-chip';
     bEdit.innerHTML = I('edit', 'xs'); bEdit.setAttribute('aria-label', 'Load into editor');
     bEdit.onclick = () => { document.getElementById('macroSrc').value = m.src; };
     const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn btn-danger';
-    bDel.style.minHeight = '32px'; bDel.style.padding = '0 8px'; bDel.innerHTML = I('trash', 'xs');
+    bDel.style.minHeight = '30px'; bDel.style.padding = '0 8px'; bDel.innerHTML = I('trash', 'xs');
     bDel.setAttribute('aria-label', 'Delete macro');
     bDel.onclick = () => {
       const arr = loadJson('kvm_macros');
@@ -1863,7 +2433,7 @@ function saveMacro() {
   toast('Saved macro "' + name + '"');
 }
 
-// Settings, Wi-Fi, AP, OTA validation + Reboot Interstitial
+// Settings, Wi-Fi, AP, OTA + Reboot Interstitial
 function togglePw(id, btn) {
   const el = document.getElementById(id);
   const show = el.type === 'password';
@@ -1905,13 +2475,10 @@ function showRebootOverlay(title, desc) {
   let tries = 0;
   const timer = setInterval(async () => {
     tries++;
-    document.getElementById('ovSub').textContent = 'Checking device (' + tries + '/30s)...';
+    document.getElementById('ovSub').textContent = 'Checking device (' + tries + '/30s)…';
     try {
       const r = await fetch('/api/status', { cache:'no-store' });
-      if (r.ok) {
-        clearInterval(timer);
-        location.reload();
-      }
+      if (r.ok) { clearInterval(timer); location.reload(); }
     } catch (_) {}
     if (tries >= 30) {
       clearInterval(timer);
@@ -1938,7 +2505,7 @@ async function saveAp() {
   const r = await fetch('/api/ap', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body });
   const txt = await r.text();
   if (r.ok) {
-    showRebootOverlay('Hotspot Updated', 'Rebooting... rejoin Wi-Fi "' + ssid + '" with your new password.');
+    showRebootOverlay('Hotspot Updated', 'Rebooting… rejoin Wi-Fi "' + ssid + '" with your new password.');
   } else {
     toast(txt);
   }
@@ -1976,7 +2543,7 @@ function uploadOta() {
   wrap.style.display = 'block';
   bar.style.width = '0%';
   btn.disabled = true;
-  msg.textContent = 'Uploading 0%...';
+  msg.textContent = 'Uploading 0%…';
 
   const guard = (e) => { e.preventDefault(); e.returnValue = ''; };
   window.addEventListener('beforeunload', guard);
@@ -1987,13 +2554,13 @@ function uploadOta() {
     if (e.lengthComputable) {
       const pct = Math.round((e.loaded / e.total) * 100);
       bar.style.width = pct + '%';
-      msg.textContent = pct < 100 ? ('Uploading ' + pct + '%...') : 'Flashing...';
+      msg.textContent = pct < 100 ? ('Uploading ' + pct + '%…') : 'Flashing…';
     }
   };
   xhr.onload = () => {
     window.removeEventListener('beforeunload', guard);
     if (xhr.status === 200) {
-      showRebootOverlay('Firmware Updated', 'Rebooting ESP-KVM into the new firmware...');
+      showRebootOverlay('Firmware Updated', 'Rebooting ESP·KVM into the new firmware…');
     } else {
       err.textContent = xhr.responseText || 'OTA failed';
       err.style.display = 'block';
@@ -2016,7 +2583,7 @@ function uploadOta() {
 async function enterFlashMode() {
   if (!confirm('Reboot into USB ROM Flash Mode? The HID keyboard will disconnect until reflashed or reset.')) return;
   await fetch('/api/bootloader', { method:'POST' });
-  showRebootOverlay('USB Flash Mode Active', 'ESP-KVM is now a USB serial port. Open the Web Flasher or run esptool to flash.');
+  showRebootOverlay('USB Flash Mode Active', 'ESP·KVM is now a USB serial port. Open the Web Flasher or run esptool to flash.');
 }
 
 function rssiBars(rssi) {
@@ -2037,18 +2604,18 @@ async function pollStatus() {
     document.getElementById('discBanner').classList.remove('show');
     lastApSsid = s.apSsid || 'ESP-KVM';
 
-    document.getElementById('connDot').className = 'dot ' + (s.usb ? 'ok' : '');
+    document.getElementById('connDot').className = 'led ' + (s.usb ? 'ok' : '');
     const uc = document.getElementById('stUsbChip');
-    uc.className = 'st-ico ' + (s.usb ? 'ok' : 'warn');
-    document.getElementById('stUsbTxt').textContent = s.usb ? 'USB' : 'No USB';
+    uc.className = 'pill-stat ' + (s.usb ? 'ok' : 'warn');
+    document.getElementById('stUsbTxt').textContent = s.usb ? (s.usbSuspended ? 'Asleep' : 'USB') : 'No USB';
     document.getElementById('stCapsChip').style.display = s.caps ? '' : 'none';
     document.getElementById('netChip').textContent = s.staIp ? (s.staIp + ' · esp-kvm.local') : s.apIp;
-    document.getElementById('stVer').textContent = 'v' + (s.ver || '1.2.0');
+    document.getElementById('stVer').textContent = 'v' + (s.ver || '2.0.0');
     document.getElementById('stUsb').textContent = s.usb ? 'Mounted (Keyboard + Mouse + Media)' : 'Not mounted';
     document.getElementById('stAp').textContent = s.apSsid + ' (' + s.apIp + ')';
     document.getElementById('stSta').innerHTML = s.staIp
       ? (rssiBars(s.rssi) + '<span>' + s.staSsid + ' · ' + s.staIp + '</span>')
-      : (s.staSsid ? ('Connecting to ' + s.staSsid + '...') : 'Not configured');
+      : (s.staSsid ? ('Connecting to ' + s.staSsid + '…') : 'Not configured');
     document.getElementById('stClients').textContent = String(s.clients || 0);
     document.getElementById('stHeap').textContent = Math.round((s.heap || 0) / 1024) + ' KB';
 
@@ -2061,16 +2628,370 @@ async function pollStatus() {
     jiggleOn = !!s.jiggle;
     jiggleSec = s.jiggleSec || 30;
     renderJiggle(s.jiggleCnt || 0);
+    updateHost(s);
   } catch (_) {
     failPolls++;
     if (failPolls >= 2) {
       document.body.classList.add('offline');
-      document.getElementById('connDot').className = 'dot err';
+      document.getElementById('connDot').className = 'led err';
       document.getElementById('discMsg').textContent = 'Disconnected — rejoin "' + lastApSsid + '" Wi-Fi';
       document.getElementById('discBanner').classList.add('show');
     }
   }
 }
+
+// ── Host Cockpit ─────────────────────────────────────────────
+// Task-first panels keyed to what is on the host's screen. The ESP has no
+// video, so the user tells us (Login / Setup / BIOS / Desktop) and we surface
+// the handful of keys that screen actually needs.
+let scene = localStorage.getItem('kvm_scene') || 'login';
+let biosVendor = localStorage.getItem('kvm_bios') || 'generic';
+let biosKeyIdx = 0;
+let lastStatus = null, lastUsb = null;
+let spam = null;
+const ckPanel = document.getElementById('ckPanel');
+
+// [label, HID codes, purpose, mode]; 'hold' keeps keys down instead of repeating taps
+const BIOS_VENDORS = {
+  generic:  { name:'Any PC',    keys:[['Del',[0x4C],'Setup'], ['F2',[0x3B],'Setup'], ['F12',[0x45],'Boot menu'], ['Esc',[0x29],'Menu']] },
+  dell:     { name:'Dell',      keys:[['F2',[0x3B],'Setup'], ['F12',[0x45],'Boot menu']] },
+  hp:       { name:'HP',        keys:[['Esc',[0x29],'Startup menu'], ['F10',[0x43],'Setup'], ['F9',[0x42],'Boot menu']] },
+  lenovo:   { name:'Lenovo',    keys:[['F1',[0x3A],'ThinkPad setup'], ['F2',[0x3B],'Setup'], ['F12',[0x45],'Boot menu']] },
+  asus:     { name:'ASUS',      keys:[['Del',[0x4C],'Setup'], ['F2',[0x3B],'Laptop setup'], ['F8',[0x41],'Boot menu']] },
+  msi:      { name:'MSI',       keys:[['Del',[0x4C],'Setup'], ['F11',[0x44],'Boot menu']] },
+  gigabyte: { name:'Gigabyte',  keys:[['Del',[0x4C],'Setup'], ['F12',[0x45],'Boot menu']] },
+  acer:     { name:'Acer',      keys:[['F2',[0x3B],'Setup'], ['F12',[0x45],'Boot menu']] },
+  mac:      { name:'Intel Mac', keys:[['⌥',[0xE2],'Startup Manager','hold'], ['⌘R',[0xE3,0x15],'Recovery','hold'], ['D',[0x07],'Diagnostics','hold']] },
+};
+const SPAM_MS = 15000;
+
+const escHtml = (v) => String(v).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+// Keycap that taps (mod, hid) through the cockpit's delegated click handler
+function ckKey(label, mod, hid, sub, cls) {
+  return '<button type="button" class="btn ' + (cls || 'btn-key') + '" data-k="' + mod + ',' + hid + '" data-l="' + escHtml(label) + '">' +
+    '<span>' + escHtml(label) + '</span>' + (sub ? '<small>' + escHtml(sub) + '</small>' : '') + '</button>';
+}
+function ckAct(act, label, sub, cls, ico) {
+  return '<button type="button" class="btn ' + (cls || 'btn-key') + '" data-act="' + act + '">' +
+    '<span>' + (ico ? I(ico, 'xs') + ' ' : '') + escHtml(label) + '</span>' + (sub ? '<small>' + escHtml(sub) + '</small>' : '') + '</button>';
+}
+const isMac = () => currentOs === 'mac';
+const hostName = () => isMac() ? 'Mac' : 'PC';
+
+const SCENES = {
+  login() {
+    const mac = isMac();
+    return '<form class="ck-pw" onsubmit="event.preventDefault();unlockHost();">' + I('lock', 'sm') +
+        '<input id="ckPw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="' + hostName() + ' password" aria-label="Host password">' +
+        '<button type="button" class="btn btn-chip" data-act="pwEye" aria-label="Show password">' + I('eye', 'xs') + '</button>' +
+        '<button type="submit" class="btn btn-return">' + I('unlock', 'sm') + '<span>Unlock</span></button>' +
+      '</form>' +
+      '<div class="ck-keys">' +
+        ckKey('Return', 0, 0x28, 'submit') +
+        ckKey('Esc', 0, 0x29, 'cancel') +
+        (mac
+          ? ckKey('Space', 0, 0x2C, 'select user') + ckKey('Tab', 0, 0x2B, 'next field')
+          : ckKey('Ctrl+Alt+Del', 0x05, 0x4C, 'sign-in') + ckKey('Win+L', 0x08, 0x0F, 'lock')) +
+      '</div>' +
+      (mac
+        ? '<div class="ck-assist"><div><b>“Identify Your Keyboard” popped up?</b><small>macOS asks for the key beside each Shift. Then pick ANSI.</small></div>' +
+            '<span class="ck-assist-k">' + ckKey('Key 1 · Z', 0, 0x1D) + ckKey('Key 2 · /', 0, 0x38) + '</span></div>'
+        : '');
+  },
+  setup() {
+    const mac = isMac();
+    return '<p class="ck-hint"><b>Tab</b> to move, <b>Space</b> to toggle, <b>Return</b> to continue.</p>' +
+      '<div class="ck-keys">' +
+        ckKey('Tab', 0, 0x2B, 'next') + ckKey('⇧ Tab', 0x02, 0x2B, 'previous') +
+        ckKey('Space', 0, 0x2C, 'toggle') + ckKey('Return', 0, 0x28, 'continue', 'btn-return') +
+        ckKey('Esc', 0, 0x29, 'back / close') +
+        (mac
+          ? ckKey('⌘F5', 0x08, 0x3E, 'VoiceOver') + ckKey('⌥⌘F5', 0x0C, 0x3E, 'Accessibility') + ckKey('⌘Q', 0x08, 0x14, 'quit dialog')
+          : ckKey('⇧F10', 0x02, 0x43, 'command prompt') + ckKey('Alt+F4', 0x04, 0x3D, 'close') + ckKey('Alt+Tab', 0x04, 0x2B, 'switch') + ckKey('Ctrl+Alt+Del', 0x05, 0x4C, 'security')) +
+        ckAct('pad', 'Trackpad', 'click things', 'btn-key ck-touch-only', 'pad') +
+      '</div>';
+  },
+  bios() {
+    const vendor = BIOS_VENDORS[biosVendor] || BIOS_VENDORS.generic;
+    const key = vendor.keys[Math.min(biosKeyIdx, vendor.keys.length - 1)];
+    const hold = key[3] === 'hold';
+    return '<div class="ck-vendors" role="group" aria-label="Machine brand">' +
+        Object.entries(BIOS_VENDORS).map(([id, v]) =>
+          '<button type="button" class="ck-chipbtn" data-act="vendor" data-v="' + id + '" aria-pressed="' + (id === biosVendor) + '">' + escHtml(v.name) + '</button>').join('') +
+      '</div>' +
+      '<div class="ck-bkeys" role="group" aria-label="Key to send">' +
+        vendor.keys.map((k, i) =>
+          '<button type="button" class="ck-chipbtn" data-act="bkey" data-i="' + i + '" aria-pressed="' + (k === key) + '">' + escHtml(k[0]) + '<small>' + escHtml(k[2]) + '</small></button>').join('') +
+      '</div>' +
+      '<div class="ck-bios">' +
+        '<button type="button" id="ckSpam" class="ck-spam" data-act="spam" aria-label="' + (hold ? 'Hold ' : 'Repeat ') + escHtml(key[0]) + ' for 15 seconds">' +
+          '<span><b>' + escHtml(key[0]) + '</b><small id="ckSpamSub">' + (hold ? 'Tap to hold' : 'Tap to spam') + '</small></span>' +
+        '</button>' +
+        '<div class="ck-dpad">' +
+          ckKey('Esc', 0, 0x29) + ckKey('↑', 0, 0x52) + ckKey('F10', 0, 0x43) +
+          ckKey('←', 0, 0x50) + ckKey('Enter', 0, 0x28, '', 'btn-return') + ckKey('→', 0, 0x4F) +
+          ckKey('−', 0, 0x56) + ckKey('↓', 0, 0x51) + ckKey('+', 0, 0x57) +
+        '</div>' +
+      '</div>' +
+      '<p class="ck-bios-note">' + (hold
+        ? 'Tap, then power on the Mac. Intel Macs only.'
+        : 'Tap, then power on the PC.') + '</p>';
+  },
+  desk() {
+    const mac = isMac();
+    const acts = mac
+      ? ckKey('Spotlight', 0x08, 0x2C, '⌘ Space') + ckKey('Switch app', 0x08, 0x2B, '⌘ Tab') + ckKey('Mission Ctrl', 0x01, 0x52, '⌃ ↑') +
+        ckKey('Screenshot', 0x0A, 0x21, '⇧⌘4') + ckKey('Force Quit', 0x0C, 0x29, '⌥⌘ Esc') + ckKey('Lock', 0x09, 0x14, '⌃⌘Q')
+      : ckKey('Start', 0x08, 0x00, 'Win') + ckKey('Run', 0x08, 0x15, 'Win+R') + ckKey('Explorer', 0x08, 0x08, 'Win+E') +
+        ckKey('Task Mgr', 0x03, 0x29, 'Ctrl+⇧+Esc') + ckKey('Snip', 0x0A, 0x16, 'Win+⇧+S') + ckKey('Lock', 0x08, 0x0F, 'Win+L');
+    return '<button type="button" id="ckDrive" class="ck-drive" data-act="drive">' +
+        '<span class="ico">' + I('mouse') + '</span>' +
+        '<span><b id="ckDriveT">Drive with this computer</b><small id="ckDriveS">Your mouse and keyboard control the ' + hostName() + ' directly.</small></span>' +
+        '<kbd>Esc exits</kbd>' +
+      '</button>' +
+      '<div class="ck-keys">' + acts +
+        ckAct('terminal', mac ? 'Terminal' : 'Command', mac ? 'via Spotlight' : 'via Run', '', 'term') +
+        ckAct('jiggle', 'Awake', jiggleOn ? 'on' : 'off', jiggleOn ? 'btn-toggle on' : 'btn-toggle', 'awake') +
+      '</div>';
+  },
+};
+
+function renderCockpit() {
+  if (!SCENES[scene]) scene = 'login';
+  document.querySelectorAll('.ck-tile').forEach(t => {
+    t.setAttribute('aria-pressed', String(t.dataset.scene === scene));
+  });
+  ckPanel.innerHTML = SCENES[scene]();
+  if (lastStatus) updateHost(lastStatus);
+}
+
+function setScene(id) {
+  stopSpam();
+  scene = id;
+  localStorage.setItem('kvm_scene', id);
+  renderCockpit();
+}
+
+function fmtAgo(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  return Math.floor(m / 60) + 'h ' + (m % 60) + 'm ago';
+}
+
+function updateHost(s) {
+  lastStatus = s;
+  const host = document.getElementById('ckHost');
+  const state = !s.usb ? 'off' : (s.usbSuspended ? 'sleep' : 'on');
+  host.dataset.state = state;
+  const T = document.getElementById('ckHostT');
+  const S = document.getElementById('ckHostS');
+  if (state === 'off') {
+    T.textContent = 'Plug into the ' + hostName();
+    S.textContent = 'Any USB-C or USB-A port · no drivers';
+  } else if (state === 'sleep') {
+    T.textContent = hostName() + ' is asleep';
+    S.textContent = 'Tap Wake, or just start typing';
+  } else {
+    T.textContent = hostName() + ' connected';
+    S.textContent = 'Keyboard + mouse live · plugged in ' + fmtAgo(s.usbMountMs || 0);
+  }
+  if (lastUsb === false && s.usb) plugCeremony();
+  lastUsb = !!s.usb;
+}
+
+function plugCeremony() {
+  const host = document.getElementById('ckHost');
+  host.classList.add('ceremony');
+  setTimeout(() => host.classList.remove('ceremony'), 900);
+  if (navigator.vibrate) navigator.vibrate([12, 40, 12]);
+  toast('Plugged in — the ' + hostName() + ' sees a keyboard and mouse');
+}
+
+function syncCkJiggle() {
+  const b = ckPanel.querySelector('[data-act="jiggle"]');
+  if (!b) return;
+  b.classList.toggle('on', jiggleOn);
+  b.querySelector('small').textContent = jiggleOn ? 'on' : 'off';
+}
+
+function wakeHost() {
+  enqueueEv('WAKE');
+  showLastKey('Wake');
+  toast('Wake signal sent');
+}
+
+async function unlockHost() {
+  const el = document.getElementById('ckPw');
+  if (!el) return;
+  const pw = el.value;
+  if (!pw) { el.focus(); toast('Type the ' + hostName() + ' password first'); return; }
+  el.value = '';
+  el.blur();
+  // Wake the display (and dismiss the Windows lock curtain) before typing
+  enqueueEv('WAKE');
+  if (!isMac()) enqueueEv('KP 1 0');
+  showLastKey('Unlocking…');
+  await sleep(lastStatus && lastStatus.usbSuspended ? 1600 : 800);
+  try {
+    await enqueueType(pw + '\n', 14);
+    toast('Password typed + Return');
+  } catch (_) {
+    toast('Send failed — check the Wi-Fi link');
+  }
+}
+
+async function openTerminal() {
+  if (isMac()) {
+    tap(0x08, 0x2C, 'Spotlight');
+    await sleep(450);
+    enqueueType('Terminal\n', 12).catch(() => {});
+  } else {
+    tap(0x08, 0x15, 'Run');
+    await sleep(550);
+    enqueueType('cmd\n', 12).catch(() => {});
+  }
+}
+
+// BIOS: repeat (or hold) the boot key for 15 s so the user can press power on the host
+function currentBiosKey() {
+  const v = BIOS_VENDORS[biosVendor] || BIOS_VENDORS.generic;
+  return v.keys[Math.min(biosKeyIdx, v.keys.length - 1)];
+}
+function toggleSpam() {
+  if (spam) { stopSpam(); return; }
+  const [label, codes, , mode] = currentBiosKey();
+  const hold = mode === 'hold';
+  if (hold) codes.forEach(c => enqueueEv('KD ' + c.toString(16)));
+  spam = { label, codes, hold, end: Date.now() + SPAM_MS, timer: 0 };
+  spam.timer = setInterval(() => {
+    const left = spam.end - Date.now();
+    if (left <= 0) { stopSpam(); return; }
+    if (!hold && hidQueue.length < 2) enqueueEv('KP 0 ' + codes[0].toString(16));
+    paintSpam(left);
+  }, 100);
+  paintSpam(SPAM_MS);
+}
+function stopSpam() {
+  if (!spam) return;
+  clearInterval(spam.timer);
+  if (spam.hold) spam.codes.slice().reverse().forEach(c => enqueueEv('KU ' + c.toString(16)));
+  spam = null;
+  paintSpam(0);
+}
+function paintSpam(left) {
+  const b = document.getElementById('ckSpam');
+  if (!b) return;
+  const sub = document.getElementById('ckSpamSub');
+  b.classList.toggle('on', left > 0);
+  b.style.setProperty('--p', String(Math.max(0, left) / SPAM_MS));
+  if (left > 0) sub.textContent = (spam && spam.hold ? 'Holding · ' : 'Sending · ') + Math.ceil(left / 1000) + 's';
+  else sub.textContent = currentBiosKey()[3] === 'hold' ? 'Tap to hold' : 'Tap to spam';
+}
+
+// Desktop drive mode: Pointer Lock turns this computer's mouse + keyboard into the host's
+let driving = false, drvDx = 0, drvDy = 0, drvRaf = 0, drvWheel = 0;
+function startDrive() {
+  const el = document.getElementById('ckDrive');
+  if (!el || !el.requestPointerLock) { toast('Drive mode needs a desktop browser'); return; }
+  try {
+    const p = el.requestPointerLock();
+    if (p && p.catch) p.catch(() => toast('Browser blocked pointer lock'));
+  } catch (_) { toast('Browser blocked pointer lock'); }
+}
+function flushDrive() {
+  drvRaf = 0;
+  const sx = Math.trunc(drvDx), sy = Math.trunc(drvDy);
+  if (!sx && !sy) return;
+  if (hidQueue.length > 3) { drvRaf = requestAnimationFrame(flushDrive); return; }
+  drvDx -= sx; drvDy -= sy;
+  enqueueEv('MM ' + sx + ' ' + sy + ' 0 0');
+}
+document.addEventListener('pointerlockchange', () => {
+  const el = document.getElementById('ckDrive');
+  driving = !!el && document.pointerLockElement === el;
+  if (el) {
+    el.classList.toggle('on', driving);
+    document.getElementById('ckDriveT').textContent = driving ? 'Driving the ' + hostName() : 'Drive with this computer';
+    document.getElementById('ckDriveS').textContent = driving
+      ? 'Everything you type and move goes to the host.'
+      : 'Your mouse and keyboard control the ' + hostName() + ' directly.';
+  }
+  if (!driving) { drvDx = drvDy = drvWheel = 0; sendReleaseAllSilent(); }
+});
+document.addEventListener('mousemove', (e) => {
+  if (!driving) return;
+  drvDx += e.movementX; drvDy += e.movementY;
+  if (!drvRaf) drvRaf = requestAnimationFrame(flushDrive);
+});
+const DRIVE_BTN = { 0:1, 1:4, 2:2 };
+document.addEventListener('mousedown', (e) => {
+  if (!driving || !DRIVE_BTN[e.button]) return;
+  e.preventDefault();
+  enqueueEv('MD ' + DRIVE_BTN[e.button]);
+});
+document.addEventListener('mouseup', (e) => {
+  if (!driving || !DRIVE_BTN[e.button]) return;
+  e.preventDefault();
+  enqueueEv('MU ' + DRIVE_BTN[e.button]);
+});
+document.addEventListener('contextmenu', (e) => { if (driving) e.preventDefault(); });
+document.addEventListener('wheel', (e) => {
+  if (!driving) return;
+  e.preventDefault();
+  drvWheel += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+  const steps = Math.trunc(drvWheel / 50);
+  if (steps) { drvWheel -= steps * 50; enqueueEv('MM 0 0 ' + (-steps) + ' 0'); }
+}, { passive:false });
+document.addEventListener('keydown', (e) => {
+  if (!driving) return;
+  const hid = CODE_TO_HID[e.code];
+  if (!hid) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  enqueueEv('KD ' + hid.toString(16));
+  showLastKey(e.code);
+}, true);
+document.addEventListener('keyup', (e) => {
+  if (!driving) return;
+  const hid = CODE_TO_HID[e.code];
+  if (!hid) return;
+  e.preventDefault();
+  enqueueEv('KU ' + hid.toString(16));
+}, true);
+
+const CK_ACTIONS = {
+  wake: wakeHost,
+  pwEye(btn) {
+    const el = document.getElementById('ckPw');
+    const show = el.type === 'password';
+    el.type = show ? 'text' : 'password';
+    btn.innerHTML = I(show ? 'eye-off' : 'eye', 'xs');
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  },
+  spam: toggleSpam,
+  drive: startDrive,
+  pad() { switchTab('pad'); },
+  terminal: openTerminal,
+  jiggle() { toggleJiggle().then(syncCkJiggle).catch(() => {}); },
+  vendor(btn) { stopSpam(); biosVendor = btn.dataset.v; biosKeyIdx = 0; localStorage.setItem('kvm_bios', biosVendor); renderCockpit(); },
+  bkey(btn) { stopSpam(); biosKeyIdx = parseInt(btn.dataset.i, 10) || 0; renderCockpit(); },
+};
+
+document.getElementById('cockpit').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k],[data-act],[data-scene],[data-os]');
+  if (!b) return;
+  if (b.dataset.scene) { setScene(b.dataset.scene); return; }
+  if (b.dataset.os) { setOs(b.dataset.os); return; }
+  if (b.dataset.k) {
+    const [mod, hid] = b.dataset.k.split(',').map(Number);
+    tap(mod, hid, b.dataset.l);
+    return;
+  }
+  const fn = CK_ACTIONS[b.dataset.act];
+  if (fn) fn(b);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpam(); });
 
 // Init
 updateDesktopLabel();

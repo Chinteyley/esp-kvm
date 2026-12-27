@@ -81,7 +81,7 @@ pio run -e esp32s3-16mb -t upload
   - `MC <btn>` / `MD <btn>` / `MU <btn>` — Mouse click / down / up (`1`=left, `2`=right, `4`=middle)
   - `KA` — Release all keys & mouse buttons
   - `HB` — Heartbeat while something is held (see below)
-  - Optional query `?s=<session_hex>&n=<counter>`: a resend with the same `n` is ignored, so retries never type twice. Whatever that session holds is released 4 s after its last request, so send `HB` every second while holding.
+  - Optional query `?s=<session_hex>&n=<counter>`: a resend with the same `n` is ignored, so retries never type twice. Whatever that session holds is released 4 s after its last request, so send `HB` every second while holding. Only one session holds at a time: a new `KD` or `MD` from another one releases the first.
 - `POST /api/type?delay=12` — Types plain text body over USB HID
 - `POST /api/jiggle` — Form params `enabled=0|1`, `interval=5..300`
 - `POST /api/ota` — Multipart `.bin` firmware upload

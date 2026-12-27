@@ -48,7 +48,9 @@ static volatile unsigned long gProgressMs = 0;
 static void noteProgress() { gProgressMs = millis(); }
 
 static void restartIfStuck(void *) {
-  if (millis() - gProgressMs > kStuckMs) esp_restart();
+  // Read this first: if loop() updated it after millis(), the difference would wrap
+  unsigned long seenMs = gProgressMs;
+  if (millis() - seenMs > kStuckMs) esp_restart();
 }
 
 // Browsers open idle spare connections. The stock server waits up to 5 s on each
@@ -88,6 +90,9 @@ class KvmServer : public WebServer {
     }
     dropOldestIfFull();
   }
+
+  // False in an upload callback when the request body was not multipart
+  bool hasUpload() const { return _currentUpload != nullptr; }
 
  protected:
   // The base class hardcodes "Connection: close" into the header block
@@ -452,17 +457,21 @@ static bool anythingHeld() {
   return false;
 }
 
-// The web UI session that started a hold sends a heartbeat until it ends. If that
+// The web UI session that holds something sends a heartbeat until it ends. If that
 // stops (phone locked, Wi-Fi gone), loop() lets go. Plain API calls (session 0) are exempt.
+// Only one session can hold at a time, or one phone's heartbeat would keep another's keys down.
 static constexpr unsigned long kHoldTimeoutMs = 4000;
 static uint32_t gHoldOwner = 0;
 static unsigned long gHoldSeenMs = 0;
 
-static void noteInput(bool wasHeld) {
-  uint32_t id = sessionId();
-  if (wasHeld && id != gHoldOwner) return;
-  gHoldOwner = id;
-  gHoldSeenMs = millis();
+static void takeHold() {
+  if (sessionId() == gHoldOwner) return;
+  if (anythingHeld()) releaseEverything();
+  gHoldOwner = sessionId();
+}
+
+static void noteInput() {
+  if (sessionId() == gHoldOwner) gHoldSeenMs = millis();
 }
 
 // Browsers send Origin on every POST. Other websites must not be able to type
@@ -528,7 +537,6 @@ static void handleEv() {
     server.send(200, "text/plain", "OK");
     return;
   }
-  bool wasHeld = anythingHeld();
   String body = server.arg("plain");
   int start = 0;
   while (start < static_cast<int>(body.length())) {
@@ -537,25 +545,25 @@ static void handleEv() {
     String line = body.substring(start, nl);
     line.trim();
     if (line.length() > 0) {
+      if (line.startsWith("KD ") || line.startsWith("MD ")) takeHold();
       processEventLine(line);
     }
     start = nl + 1;
     noteProgress();
   }
-  noteInput(wasHeld);
+  noteInput();
   server.send(200, "text/plain", "OK");
 }
 
 static void handleType() {
   if (!alreadyHandled()) {
-    bool wasHeld = anythingHeld();
     String body = server.arg("plain");
     int holdMs = server.hasArg("delay") ? constrain(server.arg("delay").toInt(), 4, 60) : 12;
     int gapMs = max(4, holdMs - 2);
     for (size_t i = 0; i < body.length(); i++) {
       if (static_cast<uint8_t>(body[i]) < 0x80) typeChar(body[i], holdMs, gapMs);
     }
-    noteInput(wasHeld);
+    noteInput();
   }
   server.send(200, "text/plain", "OK");
 }
@@ -640,6 +648,7 @@ static bool isAppImage(const HTTPUpload &upload) {
 
 static void handleOtaUpload() {
   static bool firstChunk = false;
+  if (!server.hasUpload() || isCrossSite()) return;
   HTTPUpload &upload = server.upload();
   noteProgress();
   if (upload.status == UPLOAD_FILE_START) {
@@ -647,11 +656,7 @@ static void handleOtaUpload() {
     releaseEverything();
     gOtaOk = false;
     gOtaError = "";
-    if (isCrossSite()) {
-      gOtaError = "Cross-site request blocked";
-    } else if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
-      gOtaError = Update.errorString();
-    }
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) gOtaError = Update.errorString();
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     if (firstChunk && gOtaError.isEmpty() && !isAppImage(upload)) {
       Update.abort();

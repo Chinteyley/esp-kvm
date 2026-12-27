@@ -1657,10 +1657,10 @@ async function sendJob(job) {
   const isType = job.t === 'type';
   const path = isType ? '/api/type?delay=' + job.delayMs + '&' + tag : '/api/ev?' + tag;
   const opts = { method:'POST', body:isType ? job.text : job.lines.join('\n'), keepalive:true };
-  const giveUpAt = performance.now() + 4000;
+  const giveUpAt = performance.now() + 4000;  // longer than one timeout, so a lost reply is always retried
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await request(path, opts, isType ? 6000 : 2500);
+      const r = await request(path, opts, 2500);
       if (r.ok) return;
       throw new Error('HTTP ' + r.status);
     } catch (e) {
@@ -1845,6 +1845,7 @@ function isHolding() {
 }
 
 function forgetHeld() {
+  clearTimeout(holdTimer);
   heldCodes.clear();
   holdDragging = false;
   drvButtons = 0;
@@ -2070,6 +2071,8 @@ function onKeyDown(e) {
   }
   if (!CODE_TO_HID[e.code]) { tap(eventMods(e), hid, e.key); return; }
   if (heldCodes.has(e.code)) return;
+  // The same goes for keys that were already down when Cmd was pressed
+  if (e.code.startsWith('Meta')) heldCodes.forEach(c => { if (!MOD_BIT[c]) releaseCode(c); });
   heldCodes.add(e.code);
   renderHud();
   showLastKey(e.code);
@@ -2117,7 +2120,10 @@ capEl.addEventListener('compositionend', () => sendCaptureText(true));
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) sendReleaseAllSilent(); });
 // Switching apps leaves the textarea focused but swallows the keyups
-window.addEventListener('blur', () => { if (isHolding()) sendReleaseAllSilent(); });
+window.addEventListener('blur', () => {
+  clearTimeout(holdTimer);
+  if (isHolding()) sendReleaseAllSilent();
+});
 
 // Trackpad
 const padWrap = document.getElementById('padWrap');
@@ -2346,6 +2352,9 @@ document.getElementById('paste').addEventListener('keydown', (e) => {
 
 function clearPaste() { document.getElementById('paste').value = ''; onPasteInput(); }
 
+// The device replies once a request is fully typed, so each one has to stay short
+const TYPE_STEP = 16;
+
 async function typeTextChunked(txt, quiet) {
   if (!txt) return;
   if (typingActive) { typeAbort = true; return; }
@@ -2359,12 +2368,11 @@ async function typeTextChunked(txt, quiet) {
     tBtn.className = 'btn btn-danger';
     tBtn.innerHTML = I('stop') + '<span>Stop</span>';
   }
-  const step = 16;
   let result = 'Typed ' + txt.length + ' chars';
   try {
-    for (let i = 0; i < txt.length; i += step) {
+    for (let i = 0; i < txt.length; i += TYPE_STEP) {
       if (typeAbort) { result = 'Typing stopped'; break; }
-      const part = txt.slice(i, i + step);
+      const part = txt.slice(i, i + TYPE_STEP);
       await enqueueType(part, typeDelay);
       if (!quiet) {
         const done = Math.min(txt.length, i + part.length);
@@ -2499,10 +2507,9 @@ async function execMacroLine(line) {
     const ms = Math.min(15000, Math.max(10, parseInt(arg, 10) || 200));
     const end = Date.now() + ms;
     while (!macroAbort && Date.now() < end) await sleep(Math.min(100, end - Date.now()));
-  } else if (cmd === 'STRING') {
-    await enqueueType(arg, typeDelay);
-  } else if (cmd === 'STRINGLN') {
-    await enqueueType(arg + '\n', typeDelay);
+  } else if (cmd === 'STRING' || cmd === 'STRINGLN') {
+    const txt = cmd === 'STRING' ? arg : arg + '\n';
+    for (let i = 0; i < txt.length && !macroAbort; i += TYPE_STEP) await enqueueType(txt.slice(i, i + TYPE_STEP), typeDelay);
   } else if (cmd === 'KEY') {
     const toks = arg.trim().toUpperCase().split(/[\s+]+/).filter(Boolean);
     let mod = 0, hid = 0;
@@ -2811,7 +2818,7 @@ async function pollStatus() {
     document.getElementById('stAp').textContent = s.apSsid + ' (' + s.apIp + ')';
     document.getElementById('stSta').innerHTML = s.staIp
       ? (rssiBars(s.rssi) + '<span>' + escHtml(s.staSsid) + ' · ' + s.staIp + '</span>')
-      : (s.staSsid ? ('Not connected to ' + s.staSsid) : 'Not configured');
+      : (s.staSsid ? ('Not connected to ' + escHtml(s.staSsid)) : 'Not configured');
     document.getElementById('stClients').textContent = String(s.clients || 0);
     document.getElementById('stHeap').textContent = Math.round((s.heap || 0) / 1024) + ' KB';
 

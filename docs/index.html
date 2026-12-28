@@ -1,1480 +1,304 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f3f0ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme: dark)">
-  <title>ESP·KVM — Plug It In. Your Phone Is the Keyboard.</title>
-  <meta name="description" content="A $4 ESP32-S3 that plugs into any Mac mini, PC, or server and turns your phone into a USB keyboard and trackpad. Works at FileVault, UEFI BIOS, and setup screens — zero apps, zero drivers.">
+  <meta name="theme-color" content="#16222c">
+  <title>ESP-KVM: plug it in, type from your phone</title>
+  <meta name="description" content="A $4 ESP32-S3 board that gives any computer a USB keyboard and mouse you work from your phone. It types at the login screen, in first-run Setup and in the BIOS. No app, no account, no internet.">
   <link rel="canonical" href="https://chinteyley.github.io/esp-kvm/">
-  <meta property="og:title" content="ESP·KVM — Plug It In. Your Phone Is the Keyboard.">
-  <meta property="og:description" content="A $4 ESP32-S3 that types into FileVault, BIOS, and setup screens — places no app can reach. Flash in 1 click from Chrome.">
+  <meta property="og:title" content="ESP-KVM: plug it in, type from your phone">
+  <meta property="og:description" content="A $4 board that gives any computer a USB keyboard and mouse you work from your phone, even at the login screen and in the BIOS.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://chinteyley.github.io/esp-kvm/">
-  <meta property="og:image" content="https://chinteyley.github.io/esp-kvm/og.png">
+  <meta property="og:image" content="https://chinteyley.github.io/esp-kvm/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A $4 ESP32-S3 plugged into a Mac mini unlocking FileVault from a phone over Wi-Fi">
+  <meta property="og:image:alt" content="A phone in a dark server room typing into the login screen of a monitor across the aisle">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ESP·KVM — Plug It In. Your Phone Is the Keyboard.">
-  <meta name="twitter:description" content="A $4 ESP32-S3 that types into FileVault, BIOS, and setup screens — places no app can reach.">
-  <meta name="twitter:image" content="https://chinteyley.github.io/esp-kvm/og.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eb4a12' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='3'/%3E%3Cpath d='M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16.5h10'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- Loaded as print, then switched on, so a slow font host can't hold back first paint -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"></noscript>
+  <meta name="twitter:title" content="ESP-KVM: plug it in, type from your phone">
+  <meta name="twitter:description" content="A $4 board that gives any computer a USB keyboard and mouse you work from your phone, even at the login screen and in the BIOS.">
+  <meta name="twitter:image" content="https://chinteyley.github.io/esp-kvm/og.jpg">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316222c'/%3E%3Cpath d='M6 10h11v12H6zM17 13h5v6h-5M22 16h6' fill='none' stroke='%234fd0ee' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
   <script>
-    // Runs before first paint: a saved theme must not flash the other one
-    try {
-      const saved = localStorage.getItem('espkvm_docs_theme');
-      if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
-    } catch (_) {}
-    // Same check ESP Web Tools uses: Web Serial on desktop, WebUSB on Android Chrome
-    if ('serial' in navigator || 'usb' in navigator) document.documentElement.classList.add('can-flash');
+    // Runs before first paint, so a saved light theme never flashes the dark one
+    (() => {
+      const root = document.documentElement;
+      root.classList.add('js');
+      try { if (localStorage.getItem('espkvm_docs_theme') === 'light') root.dataset.theme = 'light'; } catch (_) {}
+      // Same check ESP Web Tools uses: Web Serial on desktop, WebUSB on Android Chrome
+      if ('serial' in navigator || 'usb' in navigator) root.classList.add('can-flash');
+    })();
   </script>
-  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module" onerror="document.documentElement.classList.add('flasher-failed')"></script>
-  <style>
-    /* ── Daylight Studio (Default: Warm Apple/Braun Hardware Catalog) ── */
-    :root {
-      color-scheme: light dark;
-      --bg: #f3f0ea;
-      --bg-2: #eae5dc;
-      --surface: #fbf9f5;
-      --surface-2: #f0ece3;
-      --stage-top: #f7f4ee;
-      --stage-desk: #e5dfd4;
-      --stage-desk-edge: #d8d1c4;
-      --line: rgba(20,20,22,.10);
-      --line-2: rgba(20,20,22,.17);
-      --txt: #141416;
-      --txt-2: #52525b;
-      --txt-3: #6b6861;
-      --acc: #eb4a12;
-      --acc-h: #d93f0b;
-      --acc-soft: rgba(235,74,18,.10);
-      --ok: #16a34a;
-      --ok-soft: rgba(22,163,74,.12);
-      --shadow-card: 0 1px 2px rgba(20,18,14,.05), 0 18px 46px rgba(28,24,18,.07);
-      --shadow-stage: 0 2px 4px rgba(20,18,14,.06), 0 28px 68px rgba(28,24,18,.11);
-      --monitor-glow: rgba(255,255,255,0);
-      --btn-sec-bg: #fbf9f5;
-      --btn-sec-txt: #141416;
-      --phone-body: #18181b;
-      --phone-rim: rgba(255,255,255,.18);
-    }
-
-    /* ── Night Desk Cinema (prefers-color-scheme: dark OR manual toggle) ── */
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0c0c0e;
-        --bg-2: #111114;
-        --surface: #141418;
-        --surface-2: #1a1a20;
-        --stage-top: #101116;
-        --stage-desk: #16171d;
-        --stage-desk-edge: #22232c;
-        --line: rgba(255,255,255,.085);
-        --line-2: rgba(255,255,255,.15);
-        --txt: #f4f4f6;
-        --txt-2: #a1a1aa;
-        --txt-3: #8e8e98;
-        --acc: #ff5a1f;
-        --acc-h: #ff6e3a;
-        --acc-soft: rgba(255,90,31,.15);
-        --ok: #22c55e;
-        --ok-soft: rgba(34,197,94,.14);
-        --shadow-card: 0 1px 0 rgba(255,255,255,.05) inset, 0 20px 50px rgba(0,0,0,.45);
-        --shadow-stage: 0 1px 0 rgba(255,255,255,.06) inset, 0 32px 80px rgba(0,0,0,.65);
-        --monitor-glow: rgba(120,170,255,.13);
-        --btn-sec-bg: #17171c;
-        --btn-sec-txt: #f4f4f6;
-        --phone-body: #1f1f24;
-        --phone-rim: rgba(255,255,255,.22);
-      }
-    }
-    :root[data-theme="light"] { color-scheme: light; }
-    :root[data-theme="dark"] {
-      color-scheme: dark;
-      --bg: #0c0c0e;
-      --bg-2: #111114;
-      --surface: #141418;
-      --surface-2: #1a1a20;
-      --stage-top: #101116;
-      --stage-desk: #16171d;
-      --stage-desk-edge: #22232c;
-      --line: rgba(255,255,255,.085);
-      --line-2: rgba(255,255,255,.15);
-      --txt: #f4f4f6;
-      --txt-2: #a1a1aa;
-      --txt-3: #8e8e98;
-      --acc: #ff5a1f;
-      --acc-h: #ff6e3a;
-      --acc-soft: rgba(255,90,31,.15);
-      --ok: #22c55e;
-      --ok-soft: rgba(34,197,94,.14);
-      --shadow-card: 0 1px 0 rgba(255,255,255,.05) inset, 0 20px 50px rgba(0,0,0,.45);
-      --shadow-stage: 0 1px 0 rgba(255,255,255,.06) inset, 0 32px 80px rgba(0,0,0,.65);
-      --monitor-glow: rgba(120,170,255,.13);
-      --btn-sec-bg: #17171c;
-      --btn-sec-txt: #f4f4f6;
-      --phone-body: #1f1f24;
-      --phone-rim: rgba(255,255,255,.22);
-    }
-
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; overflow-x: clip; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--txt);
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-      font-size: 15px;
-      line-height: 1.55;
-      overflow-x: clip;
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-      transition: background .25s ease, color .25s ease;
-    }
-
-    .mono { font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; }
-    .disp { font-family: "Space Grotesk", "Inter", -apple-system, sans-serif; }
-    .i {
-      width: 16px; height: 16px; flex: none;
-      fill: none; stroke: currentColor; stroke-width: 1.8;
-      stroke-linecap: round; stroke-linejoin: round;
-      display: inline-block; vertical-align: middle;
-    }
-    .i.sm { width: 14px; height: 14px; }
-    .i.xs { width: 12px; height: 12px; }
-    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
-
-    .wrap {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 0 max(22px, env(safe-area-inset-right)) 76px max(22px, env(safe-area-inset-left));
-    }
-
-    /* ── Top Navigation ─────────────────────────────────────── */
-    .nav {
-      height: 68px;
-      display: flex; align-items: center; justify-content: space-between; gap: 14px;
-      border-bottom: 1px solid var(--line);
-      margin-bottom: 42px;
-    }
-    .logo {
-      display: inline-flex; align-items: center; gap: 9px;
-      font-weight: 700; font-size: 14.5px; letter-spacing: .06em;
-      color: var(--txt); text-decoration: none; white-space: nowrap;
-    }
-    .logo-mark {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: #16161a; border: 1px solid rgba(255,255,255,.14);
-      display: grid; place-items: center; color: #f4f4f6;
-      box-shadow: 0 2px 6px rgba(0,0,0,.18);
-    }
-    .logo-dot { color: var(--acc); margin: 0 1px; }
-    .nav-mid { display: flex; align-items: center; gap: 24px; }
-    .nav-mid a { color: var(--txt-2); text-decoration: none; font-size: 13.5px; font-weight: 500; transition: color .14s; }
-    .nav-mid a:hover { color: var(--txt); }
-    .nav-r { display: flex; align-items: center; gap: 8px; }
-
-    .theme-btn {
-      appearance: none; height: 34px; padding: 0 10px; border-radius: 9px;
-      background: var(--surface); border: 1px solid var(--line-2);
-      color: var(--txt-2); font-family: inherit; font-size: 12px; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-      transition: color .14s, border-color .14s;
-    }
-    .theme-btn:hover { color: var(--txt); border-color: var(--txt-3); }
-    .nav-gh {
-      display: inline-flex; align-items: center; gap: 7px;
-      height: 34px; padding: 0 12px; border-radius: 9px;
-      background: var(--surface); border: 1px solid var(--line-2);
-      color: var(--txt); text-decoration: none; font-size: 13px; font-weight: 600;
-    }
-    .nav-gh:hover { border-color: var(--txt-3); }
-
-    /* ── Buttons ────────────────────────────────────────────── */
-    .btn {
-      appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 46px; padding: 0 20px; border-radius: 11px;
-      font-family: inherit; font-size: 14.5px; font-weight: 600;
-      text-decoration: none; cursor: pointer; border: 1px solid transparent;
-      transition: transform .08s, filter .14s, background .14s, border-color .14s;
-      white-space: nowrap;
-    }
-    .btn:active { transform: scale(.97); }
-    .btn-sm { height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
-    .btn-acc {
-      background: linear-gradient(180deg, #f45922 0%, #dd410c 100%);
-      border-color: rgba(0,0,0,.12);
-      color: #fff;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 0 #8a2605, 0 10px 26px rgba(235,74,18,.24);
-    }
-    .btn-acc:hover { filter: brightness(1.05); }
-    .btn-sec {
-      background: var(--btn-sec-bg); border-color: var(--line-2); color: var(--btn-sec-txt);
-      box-shadow: 0 1px 2px rgba(0,0,0,.06);
-    }
-    .btn-sec:hover { border-color: var(--txt-3); }
-
-    /* ── Hero: 5-col Copy + 7-col Playable Plug-In Diorama ─── */
-    .hero {
-      display: grid;
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      gap: 40px;
-      align-items: center;
-      padding-bottom: 58px;
-    }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 12px; font-weight: 600; letter-spacing: .04em;
-      color: var(--acc); margin-bottom: 14px;
-    }
-    .eyebrow-dot {
-      width: 7px; height: 7px; border-radius: 50%; background: var(--acc);
-      box-shadow: 0 0 8px rgba(235,74,18,.55);
-    }
-    h1 {
-      font-family: "Space Grotesk", "Inter", -apple-system, sans-serif;
-      font-size: clamp(38px, 4.4vw, 56px);
-      line-height: 1.01;
-      letter-spacing: -.04em;
-      font-weight: 700;
-      margin: 0 0 16px;
-      color: var(--txt);
-    }
-    .sub {
-      color: var(--txt-2);
-      font-size: 16.5px;
-      line-height: 1.55;
-      margin: 0 0 26px;
-      max-width: 440px;
-    }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .trust-line {
-      margin-top: 22px; font-size: 12.5px; color: var(--txt-3);
-      display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
-    }
-    .trust-line b { color: var(--txt); font-weight: 600; }
-
-    /* ── THE PLUG-IN DIORAMA STAGE (16:10) ─────────────────── */
-    .stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-    .stage-frame {
-      position: relative;
-      border-radius: 22px;
-      background: linear-gradient(180deg, var(--stage-top) 0%, var(--stage-top) 67%, var(--stage-desk) 67.2%, var(--stage-desk-edge) 100%);
-      border: 1px solid var(--line-2);
-      box-shadow: var(--shadow-stage);
-      overflow: hidden;
-      aspect-ratio: 16 / 10.4;
-      user-select: none;
-    }
-    .stage-glow {
-      position: absolute; inset: 0; pointer-events: none;
-      background: radial-gradient(380px 260px at 44% 46%, var(--monitor-glow), transparent 72%);
-      transition: opacity .4s;
-    }
-    .stage-svg {
-      position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-    }
-
-    /* Animated Board & Cable Plug-In Transform */
-    #dioramaDongle {
-      transition: transform .62s cubic-bezier(.16, 1, .3, 1);
-      transform: translateX(62px);
-    }
-    .stage-frame.plugged #dioramaDongle {
-      transform: translateX(0px);
-    }
-    .stage-frame.recoil #dioramaDongle {
-      transform: translateX(-2.5px);
-      transition-duration: .09s;
-    }
-    #monitorScreenGroup {
-      transition: filter .55s ease, opacity .55s ease;
-      filter: brightness(.32);
-    }
-    .stage-frame.awake #monitorScreenGroup {
-      filter: brightness(1);
-    }
-    .wifi-arc {
-      opacity: 0;
-      transition: opacity .22s ease;
-    }
-    .stage-frame.wifi1 .wa1 { opacity: .95; }
-    .stage-frame.wifi2 .wa2 { opacity: .72; }
-    .stage-frame.wifi3 .wa3 { opacity: .48; }
-
-    /* Live Playable Overlay Phone (Desktop Foreground Right) */
-    .stage-phone {
-      position: absolute; right: 3.2%; bottom: 5.5%; width: 32.5%;
-      background: var(--phone-body);
-      border-radius: 20px;
-      padding: 6px;
-      border: 1px solid var(--phone-rim);
-      box-shadow: 0 22px 46px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.16);
-      z-index: 4;
-    }
-    .sp-screen {
-      background: #0b0b0e; border-radius: 15px; padding: 8px 8px 7px;
-      border: 1px solid rgba(255,255,255,.07); color: #f4f4f6;
-    }
-    .sp-top {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 8.5px; font-weight: 700; letter-spacing: .06em; color: #a1a1aa;
-      margin-bottom: 6px;
-    }
-    .sp-usb {
-      display: inline-flex; align-items: center; gap: 4px;
-      color: #86efac; font-size: 8px;
-    }
-    .sp-led {
-      width: 5px; height: 5px; border-radius: 50%; background: #f59e0b;
-      transition: background .2s, box-shadow .2s;
-    }
-    .stage-frame.led-green .sp-led { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
-    .sp-status {
-      font-size: 8.5px; color: #d4d4d8; background: #050506;
-      border: 1px solid rgba(255,255,255,.1); border-radius: 7px;
-      padding: 5px 6px; margin-bottom: 6px; text-align: center;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .sp-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-    .sp-k {
-      appearance: none; border: 1px solid rgba(255,255,255,.14); border-radius: 6px;
-      background: linear-gradient(180deg, #25252b, #1a1a20);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 1.5px 0 #050506;
-      color: #f4f4f6; font-family: inherit; font-size: 9px; font-weight: 600;
-      padding: 6px 2px; cursor: pointer; text-align: center;
-      transition: transform .07s, background .1s;
-    }
-    .sp-k:active, .sp-k.pressed { transform: translateY(1.5px); filter: brightness(1.18); }
-    .sp-k.ret {
-      background: linear-gradient(180deg, #ff6a33, #e44b14);
-      border-color: rgba(255,175,140,.45); color: #fff;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 1.5px 0 #7c2406;
-    }
-    .sp-k.span2 { grid-column: span 2; }
-
-    /* Interactive Hint Pill & Replay in Stage Top-Left */
-    .stage-hud {
-      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 5;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      pointer-events: none;
-    }
-    .stage-pill {
-      pointer-events: auto;
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 10px; border-radius: 999px;
-      background: rgba(20,20,24,.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,.12);
-      color: #f4f4f6; font-size: 11px; font-weight: 600;
-    }
-    .stage-pill .pdot { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
-    .stage-pill.done .pdot { background: #22c55e; }
-    .replay-btn {
-      pointer-events: auto; appearance: none; border: 1px solid var(--line-2);
-      background: var(--surface); color: var(--txt-2);
-      border-radius: 999px; padding: 4px 10px; font-family: inherit; font-size: 11px; font-weight: 600;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-    }
-    .replay-btn:hover { color: var(--txt); }
-
-    /* Scenario Switcher Below Stage */
-    .scen-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    }
-    .scen-seg {
-      display: inline-flex; flex-wrap: wrap; gap: 4px;
-      background: var(--surface); border: 1px solid var(--line);
-      border-radius: 12px; padding: 4px; width: 100%;
-    }
-    .scen-btn {
-      flex: 1; min-width: 118px; appearance: none; border: 1px solid transparent;
-      background: transparent; color: var(--txt-2);
-      font-family: inherit; font-size: 12px; font-weight: 600;
-      padding: 7px 10px; border-radius: 8px; cursor: pointer; text-align: center;
-      transition: background .14s, color .14s, border-color .14s;
-      white-space: nowrap;
-    }
-    .scen-btn:hover { color: var(--txt); }
-    .scen-btn[aria-pressed="true"] {
-      background: var(--bg); border-color: var(--line-2); color: var(--txt);
-      box-shadow: 0 1px 3px rgba(0,0,0,.08);
-    }
-
-    /* Mobile Docked Key Strip (Replaces Fake Phone Inside Real Phone) */
-    .mob-dock { display: none; }
-
-    /* ── Sections & Editorial Typography ────────────────────── */
-    .sec { padding: 62px 0; border-top: 1px solid var(--line); }
-    .sec-hd {
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
-      margin-bottom: 30px;
-    }
-    .kicker {
-      font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
-      color: var(--acc); margin-bottom: 8px;
-    }
-    h2 {
-      font-family: "Space Grotesk", "Inter", sans-serif;
-      font-size: clamp(25px, 3vw, 35px);
-      line-height: 1.08; letter-spacing: -.03em; margin: 0;
-    }
-    .sec-p { margin: 0; color: var(--txt-2); font-size: 15px; max-width: 440px; }
-
-    /* ── 4 Real Moments Vignette Grid ───────────────────────── */
-    .moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .mcard {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
-      padding: 24px; box-shadow: var(--shadow-card);
-      display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
-    }
-    .m-tag {
-      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
-      color: var(--txt-3); margin-bottom: 8px;
-    }
-    .mcard h3 { margin: 0 0 7px; font-size: 18px; letter-spacing: -.02em; }
-    .mcard p { margin: 0; font-size: 14px; color: var(--txt-2); line-height: 1.55; }
-    .m-vis {
-      background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
-      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      font-size: 12px;
-    }
-    .kcap {
-      display: inline-flex; align-items: center; justify-content: center;
-      padding: 4px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
-      background: #1b1b20; color: #f4f4f6; border: 1px solid rgba(255,255,255,.14);
-      box-shadow: 0 2px 0 #09090b;
-    }
-    .kcap.acc { background: var(--acc); border-color: rgba(0,0,0,.15); color: #fff; box-shadow: 0 2px 0 #8a2605; }
-
-    /* ── Hardware Anatomy (Field Manual) + Comparison ──────── */
-    .hw-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 16px; align-items: stretch; }
-    .panel {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
-      padding: 24px; box-shadow: var(--shadow-card);
-    }
-    .panel-lbl {
-      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
-      color: var(--txt-3); margin: 0 0 14px;
-    }
-    .anatomy-svg { width: 100%; height: auto; display: block; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
-    .callout-list {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px;
-      margin-top: 14px; font-size: 12.5px; color: var(--txt-2);
-    }
-    .callout-list b { color: var(--txt); }
-    .cnum {
-      display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 99px;
-      background: var(--acc); color: #fff; font-size: 10.5px; font-weight: 700; margin-right: 6px;
-    }
-
-    .cmp-row {
-      display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start;
-      padding: 14px 0; border-bottom: 1px solid var(--line);
-    }
-    .cmp-row:last-of-type { border-bottom: none; padding-bottom: 0; }
-    .cmp-row:first-of-type { padding-top: 0; }
-    .cmp-n { font-size: 15px; font-weight: 700; color: var(--txt); display: flex; align-items: center; gap: 8px; }
-    .cmp-s { font-size: 13px; color: var(--txt-2); margin-top: 3px; }
-    .cmp-p { font-size: 14px; font-weight: 700; color: var(--txt-2); white-space: nowrap; }
-    .cmp-row.hi .cmp-p { color: var(--acc); }
-    .honest-box {
-      margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line);
-      font-size: 13px; color: var(--txt-2); line-height: 1.55;
-    }
-
-    /* ── Make One in 3 Steps (#make & #flash) ───────────────── */
-    .rail {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
-      overflow: hidden; box-shadow: var(--shadow-card);
-    }
-    .rail-col { padding: 26px 24px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
-    .rail-col:last-child { border-right: none; }
-    .step-n { font-size: 11.5px; font-weight: 700; color: var(--acc); letter-spacing: .1em; }
-    .rail-col h3 { margin: 0; font-size: 17.5px; letter-spacing: -.02em; }
-    .rail-col p { margin: 0; font-size: 13.5px; color: var(--txt-2); line-height: 1.55; }
-
-    .board-mini { margin-top: 6px; font-size: 12.5px; border-collapse: collapse; width: 100%; }
-    .board-mini td { padding: 6px 0; border-bottom: 1px solid var(--line); color: var(--txt-2); }
-    .board-mini tr:last-child td { border-bottom: none; }
-    .board-mini td:first-child { color: var(--txt); font-weight: 600; }
-    .board-mini td:last-child { text-align: right; }
-
-    .flash-wrap { margin-top: 6px; }
-    .flash-mobile { display: none; }
-    @media (pointer: coarse) {
-      .flash-desktop { margin-bottom: 8px; }
-      :root:not(.can-flash) .flash-desktop { display: none; }
-      .flash-mobile { display: flex; flex-direction: column; gap: 8px; }
-    }
-    .unsupported-msg {
-      display: inline-flex; align-items: center; gap: 7px; padding: 10px 12px; border-radius: 10px;
-      background: var(--acc-soft); border: 1px solid rgba(235,74,18,.28); color: var(--txt); font-size: 12.5px;
-    }
-    /* Until the installer script defines the element, its slots all render at once */
-    esp-web-install-button:not(:defined) .unsupported-msg,
-    .flasher-failed esp-web-install-button,
-    :root:not(.flasher-failed) .flash-err { display: none; }
-    details.help { margin-top: 8px; font-size: 12px; color: var(--txt-3); }
-    details.help summary { cursor: pointer; font-weight: 600; color: var(--txt-2); }
-    details.help p { margin-top: 6px; font-size: 12px; }
-
-    .cred-list { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
-    .cred-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--txt-3); }
-    .copy-chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; font-weight: 600;
-      background: var(--bg); border: 1px solid var(--line-2); color: var(--txt);
-      border-radius: 7px; padding: 4px 9px; cursor: pointer;
-    }
-    .copy-chip:hover { border-color: var(--acc); }
-
-    footer {
-      margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--line);
-      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-      font-size: 13px; color: var(--txt-3);
-    }
-    footer a { color: var(--txt-2); text-decoration: none; }
-    footer a:hover { color: var(--txt); }
-    .foot-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-
-    /* ── Responsive ─────────────────────────────────────────── */
-    @media (max-width: 960px) {
-      .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-      .stage-col { order: -1; }
-      .hw-grid, .rail { grid-template-columns: minmax(0, 1fr); }
-      .rail-col { border-right: none; border-bottom: 1px solid var(--line); }
-      .rail-col:last-child { border-bottom: none; }
-    }
-    @media (max-width: 680px) {
-      .nav { margin-bottom: 24px; }
-      .nav-mid { display: none; }
-      .moments, .callout-list { grid-template-columns: minmax(0, 1fr); }
-      .stage-phone { display: none; }
-      .stage-hud { top: 8px; left: 8px; right: 8px; }
-      .stage-pill { font-size: 9.5px; padding: 3px 8px; }
-      .replay-btn { font-size: 9.5px; padding: 3px 8px; }
-      .mob-dock {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-        background: var(--surface); border: 1px solid var(--line-2);
-        border-radius: 14px; padding: 8px;
-      }
-      .mob-dock .sp-k { font-size: 12px; padding: 10px 4px; }
-      .scen-btn { min-width: calc(50% - 4px); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      #dioramaDongle, #monitorScreenGroup, .wifi-arc { transition: none !important; }
-    }
-  </style>
+  <link rel="preload" href="fonts/next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
 </head>
 <body>
 
-<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
-  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M6 8.5h.01M10 8.5h.01M14 8.5h.01M18 8.5h.01M8 12.5h.01M12 12.5h.01M16 12.5h.01M7 16h10"/></symbol>
-  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
-  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
-  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
-  <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
-  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+    <!-- The live scene shows the screens through a film curve. These do the same for the screens laid over the stills. -->
+    <filter id="film-monitor-night" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".858 .193 .089 0 -.02  .158 .687 .265 0 -.016  .142 .155 .861 0 -.023  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues=".043 .174 .328 .466 .574 .671 .726 .772 .825 .86 .871 .912 .926 .956 .972 .976 1"/><feFuncG type="table" tableValues=".043 .174 .328 .466 .574 .671 .726 .772 .825 .86 .871 .912 .926 .956 .972 .976 1"/><feFuncB type="table" tableValues=".043 .174 .328 .466 .574 .671 .726 .772 .825 .86 .871 .912 .926 .956 .972 .976 1"/></feComponentTransfer>
+      <feColorMatrix values="1.058 -.089 -.066 0 .003  -.004 .962 -.064 0 .014  -.072 -.062 1.016 0 .028  0 0 0 1 0"/>
+    </filter>
+    <filter id="film-monitor-day" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".84 .198 .097 0 -.016  .153 .704 .25 0 -.015  .143 .159 .863 0 -.019  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues=".112 .248 .402 .533 .632 .724 .772 .805 .855 .882 .891 .925 .936 .961 .975 .975 1"/><feFuncG type="table" tableValues=".112 .248 .402 .533 .632 .724 .772 .805 .855 .882 .891 .925 .936 .961 .975 .975 1"/><feFuncB type="table" tableValues=".112 .248 .402 .533 .632 .724 .772 .805 .855 .882 .891 .925 .936 .961 .975 .975 1"/></feComponentTransfer>
+      <feColorMatrix values="1.042 -.053 -.058 0 -.006  .013 .937 -.028 0 .006  -.07 -.044 1.03 0 .012  0 0 0 1 0"/>
+    </filter>
+    <filter id="film-phone-night" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".909 .345 .161 0 -.091  .211 .765 .271 0 -.026  .169 .201 .825 0 .008  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues=".082 .142 .222 .313 .406 .498 .579 .644 .703 .752 .801 .845 .88 .911 .94 .969 1"/><feFuncG type="table" tableValues=".082 .142 .222 .313 .406 .498 .579 .644 .703 .752 .801 .845 .88 .911 .94 .969 1"/><feFuncB type="table" tableValues=".082 .142 .222 .313 .406 .498 .579 .644 .703 .752 .801 .845 .88 .911 .94 .969 1"/></feComponentTransfer>
+      <feColorMatrix values="1.067 -.24 -.071 0 .089  -.088 1.054 -.16 0 .047  -.09 -.054 .992 0 .012  0 0 0 1 0"/>
+    </filter>
+    <filter id="film-phone-day" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".908 .345 .177 0 -.093  .2 .792 .246 0 -.023  .153 .198 .824 0 .013  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues=".277 .333 .394 .466 .54 .616 .673 .728 .772 .812 .849 .886 .909 .935 .955 .978 1"/><feFuncG type="table" tableValues=".277 .333 .394 .466 .54 .616 .673 .728 .772 .812 .849 .886 .909 .935 .955 .978 1"/><feFuncB type="table" tableValues=".277 .333 .394 .466 .54 .616 .673 .728 .772 .812 .849 .886 .909 .935 .955 .978 1"/></feComponentTransfer>
+      <feColorMatrix values="1.104 -.191 -.105 0 .077  -.054 1.02 -.112 0 .04  -.063 -.037 .981 0 .02  0 0 0 1 0"/>
+    </filter>
+  <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 4v12M5 11l5 5 5-5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 20 20"><path d="M16 10H4M9 5l-5 5 5 5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 20 20"><path d="M4 10h12M11 5l5 5-5 5"/></symbol>
+  <symbol id="i-turn-left" viewBox="0 0 20 20"><path d="M4 4v4h4M4.6 8A6.5 6.5 0 1 1 3.6 11"/></symbol>
+  <symbol id="i-turn-right" viewBox="0 0 20 20"><path d="M16 4v4h-4M15.4 8a6.5 6.5 0 1 0 1 3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></symbol>
+  <symbol id="i-lamp" viewBox="0 0 20 20"><path d="M10 2v4M3 12a7 6 0 0 1 14 0zM10 15v2M5 14.5l-1 1.7M15 14.5l1 1.7"/></symbol>
 </svg>
 
-<div id="liveAnnounce" class="sr-only" aria-live="polite"></div>
+<a class="skip" href="#flash">Skip to the installer</a>
+<div id="announce" class="sr-only" aria-live="polite"></div>
 
-<div class="wrap">
-  <header class="nav">
-    <a class="logo" href="#">
-      <span class="logo-mark"><svg class="i sm"><use href="#i-kbd"/></svg></span>
-      <span>ESP<span class="logo-dot">·</span>KVM</span>
-    </a>
-    <nav class="nav-mid" aria-label="Page sections">
-      <a href="#moments">Moments</a>
-      <a href="#hardware">Hardware</a>
-      <a href="#make">Make One</a>
-    </nav>
-    <div class="nav-r">
-      <button type="button" class="theme-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Switch studio lighting">
-        <svg class="i xs" id="themeIco"><use href="#i-moon"/></svg><span id="themeTxt">Night Desk</span>
-      </button>
-      <a class="nav-gh" href="https://github.com/Chinteyley/esp-kvm" target="_blank" rel="noopener">
-        <svg class="i sm"><use href="#i-gh"/></svg><span>GitHub</span>
-      </a>
-    </div>
-  </header>
-
-  <!-- HERO: Left Copy + Right Playable Mac mini / PC Plug-In Diorama -->
-  <section class="hero">
-    <div>
-      <div class="eyebrow"><span class="eyebrow-dot"></span>Works before the OS does.</div>
-      <h1>Plug it in.<br>Your phone is the keyboard.</h1>
-      <p class="sub">
-        A $4 ESP32-S3 that types into FileVault, UEFI BIOS, and fresh setup screens — places no app, SSH, or VNC can reach.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-acc" href="#make"><span>Make one — $4</span></a>
-        <a class="btn btn-sec" href="#flash"><svg class="i sm"><use href="#i-zap"/></svg><span>Flash a board</span></a>
-      </div>
-      <div class="trust-line">
-        <span><b>$4</b> hardware</span>
-        <span>·</span>
-        <span><b>Zero</b> host drivers</span>
-        <span>·</span>
-        <span><b>Offline</b> browser UI</span>
-        <span>·</span>
-        <span><b>MIT</b> open source</span>
-      </div>
-    </div>
-
-    <!-- Playable Hardware Plug-In Diorama -->
-    <div class="stage-col">
-      <div id="stageFrame" class="stage-frame">
-        <div class="stage-glow"></div>
-
-        <div class="stage-hud">
-          <div id="stagePill" class="stage-pill">
-            <span class="pdot"></span>
-            <span id="stageCaption">Plugging into Mac mini…</span>
-          </div>
-          <button type="button" class="replay-btn" onclick="replaySequence()" aria-label="Replay plug-in sequence">
-            <svg class="i xs"><use href="#i-replay"/></svg><span>Replay</span>
-          </button>
-        </div>
-
-        <svg class="stage-svg" viewBox="0 0 640 416" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive diagram of an ESP32-S3 plugging into a Mac mini or desktop PC and unlocking the screen from a phone">
-          <defs>
-            <linearGradient id="aluBody" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#eceef1"/>
-              <stop offset="55%" stop-color="#d5d8de"/>
-              <stop offset="100%" stop-color="#bfc4cc"/>
-            </linearGradient>
-            <linearGradient id="aluStand" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#c9cdd4"/>
-              <stop offset="100%" stop-color="#aeb3bc"/>
-            </linearGradient>
-            <linearGradient id="screenBgMac" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#171923"/>
-              <stop offset="55%" stop-color="#11131a"/>
-              <stop offset="100%" stop-color="#1d1826"/>
-            </linearGradient>
-            <linearGradient id="deskWallpaper" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#1f3a52"/>
-              <stop offset="50%" stop-color="#3a4c6a"/>
-              <stop offset="100%" stop-color="#d96c38"/>
-            </linearGradient>
-            <linearGradient id="towerFront" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#2c2d34"/>
-              <stop offset="100%" stop-color="#1c1d22"/>
-            </linearGradient>
-            <linearGradient id="metalCan" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#d4d4d8"/>
-              <stop offset="100%" stop-color="#9ca3af"/>
-            </linearGradient>
-            <filter id="softShadow" x="-15%" y="-15%" width="130%" height="145%">
-              <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".22"/>
-            </filter>
-          </defs>
-
-          <!-- Desk contact shadows -->
-          <ellipse cx="265" cy="285" rx="95" ry="9" fill="#000" opacity=".13"/>
-          <ellipse cx="195" cy="340" rx="115" ry="12" fill="#000" opacity=".18"/>
-
-          <!-- ── STUDIO MONITOR ── -->
-          <g id="monitorGroup" filter="url(#softShadow)">
-            <!-- Stand neck & foot -->
-            <path d="M238 242 H292 L298 282 H232 Z" fill="url(#aluStand)"/>
-            <rect x="206" y="280" width="118" height="7" rx="3" fill="#d8dce2"/>
-            <!-- Outer aluminum rim + black bezel -->
-            <rect x="86" y="42" width="358" height="206" rx="14" fill="#18191e" stroke="#b8bdc6" stroke-width="1.5"/>
-            <!-- Live Screen Viewport -->
-            <g id="monitorScreenGroup">
-              <rect x="96" y="52" width="338" height="186" rx="7" fill="url(#screenBgMac)"/>
-
-              <!-- SCENARIO 1: MAC MINI FILEVAULT -->
-              <g id="scr-mac">
-                <g id="macLocked">
-                  <circle cx="265" cy="112" r="22" fill="#2c3040" stroke="rgba(255,255,255,.16)"/>
-                  <circle cx="265" cy="106" r="7.5" fill="#9ca3af"/>
-                  <path d="M251 126c3-7 25-7 28 0" fill="#9ca3af"/>
-                  <text x="265" y="150" text-anchor="middle" fill="#f4f4f6" font-family="Inter,sans-serif" font-size="12" font-weight="600">Mac mini · FileVault</text>
-                  <rect x="195" y="162" width="140" height="24" rx="12" fill="rgba(255,255,255,.11)" stroke="rgba(255,255,255,.22)"/>
-                  <text id="macPassDots" x="209" y="178" fill="#ffffff" font-family="JetBrains Mono,monospace" font-size="13" letter-spacing="3"></text>
-                  <circle cx="323" cy="174" r="8" fill="rgba(255,255,255,.18)"/>
-                  <path d="M320 174h6m-2.5-2.5L326 174l-2.5 2.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-                  <text x="265" y="206" text-anchor="middle" fill="#9ca3af" font-family="Inter,sans-serif" font-size="9.5">Pre-boot disk encryption · No Wi-Fi / SSH yet</text>
-                </g>
-                <g id="macUnlocked" opacity="0">
-                  <rect x="96" y="52" width="338" height="186" rx="7" fill="url(#deskWallpaper)"/>
-                  <rect x="96" y="52" width="338" height="16" fill="rgba(0,0,0,.32)"/>
-                  <text x="108" y="63" fill="#fff" font-family="Inter,sans-serif" font-size="8.5" font-weight="600">Finder   File   Edit   View</text>
-                  <rect x="150" y="96" width="230" height="84" rx="12" fill="rgba(15,16,20,.78)" stroke="rgba(255,255,255,.18)"/>
-                  <circle cx="174" cy="138" r="11" fill="#22c55e" opacity=".2"/>
-                  <path d="M169.5 138l3 3 6-6" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <text x="195" y="132" fill="#fff" font-family="Space Grotesk,sans-serif" font-size="15" font-weight="700">Unlocked.</text>
-                  <text x="195" y="150" fill="#d4d4d8" font-family="Inter,sans-serif" font-size="11">With a $4 board.</text>
-                  <rect x="195" y="216" width="140" height="14" rx="7" fill="rgba(255,255,255,.22)"/>
-                </g>
-              </g>
-
-              <!-- SCENARIO 2: TOWER PC UEFI BIOS -->
-              <g id="scr-bios" opacity="0">
-                <rect x="96" y="52" width="338" height="186" rx="7" fill="#0d1526"/>
-                <rect x="96" y="52" width="338" height="22" fill="#1b2b4a"/>
-                <text x="108" y="66" fill="#93c5fd" font-family="JetBrains Mono,monospace" font-size="9.5" font-weight="700">UEFI BIOS UTILITY · BOOT PRIORITY</text>
-                <text x="392" y="66" fill="#fbbf24" font-family="JetBrains Mono,monospace" font-size="9">[F12]</text>
-                <g id="biosRow0">
-                  <rect id="biosBg0" x="110" y="88" width="310" height="24" rx="4" fill="#eb4a12"/>
-                  <text x="120" y="103" fill="#ffffff" font-family="JetBrains Mono,monospace" font-size="10.5">1. NVMe0 — Samsung 990 PRO (Linux)</text>
-                </g>
-                <g id="biosRow1">
-                  <rect id="biosBg1" x="110" y="118" width="310" height="24" rx="4" fill="transparent"/>
-                  <text x="120" y="133" fill="#cbd5e1" font-family="JetBrains Mono,monospace" font-size="10.5">2. USB-C — Arch / Ubuntu Installer</text>
-                </g>
-                <g id="biosRow2">
-                  <rect id="biosBg2" x="110" y="148" width="310" height="24" rx="4" fill="transparent"/>
-                  <text x="120" y="163" fill="#cbd5e1" font-family="JetBrains Mono,monospace" font-size="10.5">3. PXE IPv4 — Homelab Netboot</text>
-                </g>
-                <g id="biosPopup" opacity="0">
-                  <rect x="148" y="96" width="234" height="84" rx="8" fill="#111827" stroke="#fbbf24" stroke-width="1.5"/>
-                  <text x="265" y="122" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">F12 BOOT OVERRIDE</text>
-                  <text id="biosPicked" x="265" y="144" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-size="11">Booting selected target…</text>
-                  <text x="265" y="164" text-anchor="middle" fill="#9ca3af" font-family="JetBrains Mono,monospace" font-size="9">Press Esc to return</text>
-                </g>
-                <text x="110" y="224" fill="#64748b" font-family="JetBrains Mono,monospace" font-size="9">↑/↓ Select   Enter Boot   F12 Override</text>
-              </g>
-
-              <!-- SCENARIO 3: WINDOWS OOBE SETUP -->
-              <g id="scr-win" opacity="0">
-                <rect x="96" y="52" width="338" height="186" rx="7" fill="#eef4fb"/>
-                <rect x="144" y="72" width="242" height="146" rx="10" fill="#ffffff" stroke="#d5dfec"/>
-                <text x="265" y="104" text-anchor="middle" fill="#0f172a" font-family="Inter,sans-serif" font-size="13" font-weight="700">Let's connect you to a network</text>
-                <rect x="168" y="118" width="194" height="22" rx="5" fill="#f1f5f9"/>
-                <text x="178" y="133" fill="#475569" font-family="Inter,sans-serif" font-size="10">Ethernet — Not connected</text>
-                <rect x="292" y="182" width="70" height="22" rx="5" fill="#2563eb"/>
-                <text x="327" y="196" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-size="10" font-weight="600">Next</text>
-                <g id="winCmd" opacity="0">
-                  <rect x="130" y="88" width="270" height="114" rx="6" fill="#0c0c0c" stroke="#334155"/>
-                  <rect x="130" y="88" width="270" height="18" rx="6" fill="#1e293b"/>
-                  <text x="140" y="100" fill="#cbd5e1" font-family="JetBrains Mono,monospace" font-size="8.5">Administrator: C:\Windows\System32\cmd.exe</text>
-                  <text x="140" y="124" fill="#f8fafc" font-family="JetBrains Mono,monospace" font-size="10">C:\Windows\System32&gt; OOBE\BYPASSNRO</text>
-                  <text x="140" y="144" fill="#4ade80" font-family="JetBrains Mono,monospace" font-size="10">Local account setup enabled ✓</text>
-                </g>
-              </g>
-
-              <!-- SCENARIO 4: RASPBERRY PI TTY -->
-              <g id="scr-pi" opacity="0">
-                <rect x="96" y="52" width="338" height="186" rx="7" fill="#090a0d"/>
-                <text x="110" y="76" fill="#9ca3af" font-family="JetBrains Mono,monospace" font-size="9.5">Debian GNU/Linux 12 raspberrypi tty1</text>
-                <text x="110" y="98" fill="#e5e7eb" font-family="JetBrains Mono,monospace" font-size="10">raspberrypi login: pi</text>
-                <text id="piLine1" x="110" y="118" fill="#4ade80" font-family="JetBrains Mono,monospace" font-size="10">pi@homelab:~$ ip -br a</text>
-                <text id="piLine2" x="110" y="138" fill="#93c5fd" font-family="JetBrains Mono,monospace" font-size="9.5">eth0  UP  192.168.1.88/24</text>
-                <text id="piLine3" x="110" y="158" fill="#fbbf24" font-family="JetBrains Mono,monospace" font-size="9.5">wlan0 UP  192.168.1.94/24</text>
-                <text id="piPrompt" x="110" y="182" fill="#f4f4f6" font-family="JetBrains Mono,monospace" font-size="10">pi@homelab:~$ _</text>
-              </g>
-            </g>
-          </g>
-
-          <!-- ── DESK HOST HARDWARE (Crossfades per Scenario) ── -->
-          <!-- Host A: Brushed Aluminum Compact Mini Desktop ("Mac mini") -->
-          <g id="host-mac" filter="url(#softShadow)">
-            <rect x="96" y="294" width="194" height="44" rx="12" fill="url(#aluBody)" stroke="#aeb4be" stroke-width="1"/>
-            <rect x="108" y="338" width="170" height="5" rx="2.5" fill="#27272a"/>
-            <!-- Subtle top highlight -->
-            <line x1="108" y1="296" x2="278" y2="296" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>
-            <!-- Front power LED -->
-            <circle cx="118" cy="316" r="2.2" fill="#f8fafc"/>
-            <!-- Two Front USB-C Ports -->
-            <rect x="234" y="311" width="13" height="5" rx="2.5" fill="#18181b" stroke="#9ca3af" stroke-width=".7"/>
-            <rect x="255" y="311" width="13" height="5" rx="2.5" fill="#18181b" stroke="#9ca3af" stroke-width=".7"/>
-            <text x="148" y="320" fill="#71717a" font-family="JetBrains Mono,monospace" font-size="8" letter-spacing=".06em">COMPACT MINI</text>
-          </g>
-
-          <!-- Host B: Tower PC -->
-          <g id="host-bios" opacity="0" filter="url(#softShadow)">
-            <rect x="118" y="274" width="150" height="68" rx="8" fill="url(#towerFront)" stroke="#3f3f46"/>
-            <rect x="130" y="286" width="84" height="44" rx="4" fill="#121318" stroke="#27272a"/>
-            <line x1="138" y1="296" x2="206" y2="296" stroke="#27272a" stroke-width="2"/>
-            <line x1="138" y1="306" x2="206" y2="306" stroke="#27272a" stroke-width="2"/>
-            <line x1="138" y1="316" x2="206" y2="316" stroke="#27272a" stroke-width="2"/>
-            <circle cx="242" cy="296" r="6" stroke="#eb4a12" stroke-width="1.6"/>
-            <rect x="246" y="311" width="16" height="6" rx="2" fill="#09090b" stroke="#52525b"/>
-          </g>
-
-          <!-- Host C: Windows SFF Desktop -->
-          <g id="host-win" opacity="0" filter="url(#softShadow)">
-            <rect x="104" y="290" width="182" height="50" rx="8" fill="#23252c" stroke="#3f4350"/>
-            <rect x="116" y="302" width="94" height="26" rx="4" fill="#15171c"/>
-            <circle cx="232" cy="315" r="3" fill="#60a5fa"/>
-            <rect x="252" y="311" width="16" height="5.5" rx="2.5" fill="#09090b" stroke="#71717a"/>
-          </g>
-
-          <!-- Host D: Raspberry Pi -->
-          <g id="host-pi" opacity="0" filter="url(#softShadow)">
-            <rect x="138" y="300" width="134" height="40" rx="5" fill="#14532d" stroke="#22c55e" stroke-opacity=".5"/>
-            <rect x="152" y="308" width="24" height="24" rx="2" fill="#d4d4d8"/>
-            <rect x="240" y="306" width="28" height="28" rx="2" fill="#a1a1aa" stroke="#52525b"/>
-            <circle cx="196" cy="320" r="3" fill="#ef4444"/>
-            <circle cx="208" cy="320" r="3" fill="#22c55e"/>
-          </g>
-
-          <!-- ── THE HERO $4 ESP32-S3 BOARD + SHORT BRAIDED USB-C PIGTAIL ── -->
-          <g id="dioramaDongle">
-            <!-- USB-C plug + short 6cm braided pigtail -->
-            <rect x="266" y="309.5" width="12" height="8" rx="1.5" fill="#d4d4d8" stroke="#71717a" stroke-width=".8"/>
-            <path d="M278 313.5 C292 313.5, 294 318, 308 318" stroke="#27272a" stroke-width="5" stroke-linecap="round"/>
-            <path d="M278 313.5 C292 313.5, 294 318, 308 318" stroke="#52525b" stroke-width="1.5" stroke-dasharray="3 3" stroke-linecap="round"/>
-            <!-- Matte Black ESP32-S3 SuperMini Board -->
-            <g filter="url(#softShadow)">
-              <rect x="308" y="302" width="60" height="32" rx="4.5" fill="#161619" stroke="#3f3f46" stroke-width="1"/>
-              <!-- Gold edge castellated pads (top & bottom) -->
-              <g fill="#d4a84b">
-                <rect x="315" y="301" width="3.5" height="3" rx=".7"/>
-                <rect x="322" y="301" width="3.5" height="3" rx=".7"/>
-                <rect x="329" y="301" width="3.5" height="3" rx=".7"/>
-                <rect x="336" y="301" width="3.5" height="3" rx=".7"/>
-                <rect x="343" y="301" width="3.5" height="3" rx=".7"/>
-                <rect x="350" y="301" width="3.5" height="3" rx=".7"/>
-                <rect x="315" y="332" width="3.5" height="3" rx=".7"/>
-                <rect x="322" y="332" width="3.5" height="3" rx=".7"/>
-                <rect x="329" y="332" width="3.5" height="3" rx=".7"/>
-                <rect x="336" y="332" width="3.5" height="3" rx=".7"/>
-                <rect x="343" y="332" width="3.5" height="3" rx=".7"/>
-                <rect x="350" y="332" width="3.5" height="3" rx=".7"/>
-              </g>
-              <!-- USB-C socket on board -->
-              <rect x="305" y="311" width="8" height="14" rx="2" fill="#cbd5e1" stroke="#64748b" stroke-width=".8"/>
-              <!-- ESP32-S3 RF Shield Can -->
-              <rect x="322" y="308" width="22" height="20" rx="2" fill="url(#metalCan)" stroke="#71717a" stroke-width=".6"/>
-              <text x="333" y="321" text-anchor="middle" fill="#27272a" font-family="JetBrains Mono,monospace" font-size="7.5" font-weight="700">S3</text>
-              <!-- Tiny ceramic 2.4GHz antenna -->
-              <rect x="357" y="310" width="7" height="16" rx="1.5" fill="#c2410c"/>
-              <!-- Single Signature Status LED -->
-              <circle id="boardLedHalo" cx="350" cy="318" r="7" fill="#eb4a12" opacity="0"/>
-              <circle id="boardLed" cx="350" cy="318" r="2.8" fill="#52525b"/>
-            </g>
-            <!-- Subtle label tag under board -->
-            <text x="338" y="352" text-anchor="middle" fill="var(--txt-3)" font-family="JetBrains Mono,monospace" font-size="8.5" font-weight="600">$4 ESP32-S3</text>
-          </g>
-
-          <!-- ── WI-FI SIGNAL ARCS (Board -> Foreground Phone) ── -->
-          <g id="wifiArcs" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" fill="none">
-            <path class="wifi-arc wa1" d="M372 306 A 18 18 0 0 1 384 294"/>
-            <path class="wifi-arc wa2" d="M379 311 A 28 28 0 0 1 397 291"/>
-            <path class="wifi-arc wa3" d="M386 316 A 38 38 0 0 1 411 288"/>
-          </g>
-        </svg>
-
-        <!-- Foreground Interactive Phone (Desktop) -->
-        <div class="stage-phone">
-          <div class="sp-screen">
-            <div class="sp-top">
-              <span>ESP<span style="color:var(--acc)">·</span>KVM</span>
-              <span class="sp-usb"><span class="sp-led"></span>USB</span>
-            </div>
-            <div id="spStatus" class="sp-status mono">Waiting for USB…</div>
-            <div id="spKeys" class="sp-keys"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Mobile Playable Key Strip (Visitor's real phone is the phone) -->
-      <div id="mobDock" class="mob-dock"></div>
-
-      <!-- 4-Host Scenario Switcher -->
-      <div class="scen-bar">
-        <div class="scen-seg" role="group" aria-label="Interactive scenario">
-          <button type="button" class="scen-btn" data-scen="mac" aria-pressed="true" onclick="selectScenario('mac')">Mac mini · Login</button>
-          <button type="button" class="scen-btn" data-scen="bios" aria-pressed="false" onclick="selectScenario('bios')">Tower PC · UEFI</button>
-          <button type="button" class="scen-btn" data-scen="win" aria-pressed="false" onclick="selectScenario('win')">Windows · Setup</button>
-          <button type="button" class="scen-btn" data-scen="pi" aria-pressed="false" onclick="selectScenario('pi')">Pi · Terminal</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 1: REAL MOMENTS (NOT GENERIC FEATURE CARDS) -->
-  <section id="moments" class="sec">
-    <div class="sec-hd">
-      <div>
-        <div class="kicker mono">Built for the hard 5 minutes</div>
-        <h2>The places no remote app can reach.</h2>
-      </div>
-      <p class="sec-p">Software remote tools only work after the OS boots and joins Wi-Fi. ESP·KVM speaks raw hardware USB the instant power turns on.</p>
-    </div>
-
-    <div class="moments">
-      <div class="mcard">
-        <div>
-          <div class="m-tag mono">01 · MAC MINI</div>
-          <h3>Fresh Mac mini, no wired keyboard</h3>
-          <p>Unbox a headless Mac mini with just an iPad or monitor. Click through macOS Setup Assistant, finish Keyboard Setup Assistant (guided <b>Z</b> then <b>/</b>), and turn on Screen Sharing without borrowing a keyboard.</p>
-        </div>
-        <div class="m-vis">
-          <span class="mono" style="color:var(--txt-2)">Identify Keyboard</span>
-          <div style="display:flex;gap:6px;"><span class="kcap">Z</span><span class="kcap">/</span><span class="kcap acc">↵</span></div>
-        </div>
-      </div>
-
-      <div class="mcard">
-        <div>
-          <div class="m-tag mono">02 · FILEVAULT &amp; RECOVERY</div>
-          <h3>Pre-boot disk unlock after a reboot</h3>
-          <p>When a remote Mac restarts into FileVault, Wi-Fi and SSH are dead. Type your long password safely through the masked quick-unlock bar, or trigger Wake + Return straight from your pocket.</p>
-        </div>
-        <div class="m-vis">
-          <span class="mono" style="letter-spacing:.18em;color:var(--txt-2)">••••••••••••</span>
-          <span class="kcap acc">Unlock ↵</span>
-        </div>
-      </div>
-
-      <div class="mcard">
-        <div>
-          <div class="m-tag mono">03 · 3 AM BIOS / UEFI</div>
-          <h3>Hold to spam Del, F2, or F12 on boot</h3>
-          <p>Never miss the 1-second firmware window again. Pick your motherboard preset (Dell, HP, Lenovo, ASUS, MSI, Gigabyte), hold the big boot-key button while powering on, then navigate with the D-pad.</p>
-        </div>
-        <div class="m-vis">
-          <span class="mono" style="color:var(--txt-2)">Hold to spam</span>
-          <div style="display:flex;gap:6px;"><span class="kcap">F2</span><span class="kcap">Del</span><span class="kcap acc">F12</span></div>
-        </div>
-      </div>
-
-      <div class="mcard">
-        <div>
-          <div class="m-tag mono">04 · WINDOWS &amp; HOMELAB</div>
-          <h3>OOBE console, TTYs &amp; Laptop Drive mode</h3>
-          <p>Pop open <code class="mono">Shift+F10</code> during Windows setup, switch Linux TTYs, or click <b>Drive from Laptop</b> on desktop to forward your MacBook's real trackpad and keys directly to the target machine.</p>
-        </div>
-        <div class="m-vis">
-          <span class="mono" style="color:var(--txt-2)">One-tap console</span>
-          <div style="display:flex;gap:6px;"><span class="kcap">⇧ F10</span><span class="kcap">⌃⌥F2</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 2: FIELD MANUAL ANATOMY & HONEST COMPARISON -->
-  <section id="hardware" class="sec">
-    <div class="sec-hd">
-      <div>
-        <div class="kicker mono">Hardware Anatomy</div>
-        <h2>Smaller than a house key. Costs $4.</h2>
-      </div>
-      <p class="sec-p">Pair any $4 native-USB ESP32-S3 with a 6 cm USB-C pigtail and keep it in your backpack or on a keychain.</p>
-    </div>
-
-    <div class="hw-grid">
-      <div class="panel">
-        <div class="panel-lbl mono">ESP32-S3 SuperMini · 22.5 × 18 mm</div>
-        <svg class="anatomy-svg" viewBox="0 0 520 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Labeled diagram of the ESP32-S3 SuperMini hardware">
-          <!-- Architectural grid -->
-          <path d="M0 55H520M0 110H520M0 165H520M130 0V220M260 0V220M390 0V220" stroke="var(--line)" stroke-width="1"/>
-          <!-- "$4" paper tag on string -->
-          <path d="M352 132 Q 392 152 414 146" stroke="var(--txt-3)" stroke-width="1.3" stroke-dasharray="2 2"/>
-          <g transform="translate(414,126) rotate(7)">
-            <rect x="0" y="0" width="76" height="44" rx="5" fill="#fbf7ec" stroke="#d4c9b0" stroke-width="1.2"/>
-            <circle cx="11" cy="22" r="3.5" fill="var(--bg)" stroke="#c5b89a"/>
-            <text x="45" y="29" text-anchor="middle" fill="#141416" font-family="Space Grotesk,sans-serif" font-size="22" font-weight="700">$4</text>
-          </g>
-          <!-- Matte black board -->
-          <rect x="148" y="54" width="196" height="112" rx="10" fill="#17171b" stroke="#3f3f46" stroke-width="1.5"/>
-          <!-- Gold edge pads -->
-          <g fill="#d4a84b">
-            <rect x="166" y="51" width="11" height="8" rx="2"/><rect x="186" y="51" width="11" height="8" rx="2"/>
-            <rect x="206" y="51" width="11" height="8" rx="2"/><rect x="226" y="51" width="11" height="8" rx="2"/>
-            <rect x="246" y="51" width="11" height="8" rx="2"/><rect x="266" y="51" width="11" height="8" rx="2"/>
-            <rect x="286" y="51" width="11" height="8" rx="2"/><rect x="306" y="51" width="11" height="8" rx="2"/>
-            <rect x="166" y="161" width="11" height="8" rx="2"/><rect x="186" y="161" width="11" height="8" rx="2"/>
-            <rect x="206" y="161" width="11" height="8" rx="2"/><rect x="226" y="161" width="11" height="8" rx="2"/>
-            <rect x="246" y="161" width="11" height="8" rx="2"/><rect x="266" y="161" width="11" height="8" rx="2"/>
-            <rect x="286" y="161" width="11" height="8" rx="2"/><rect x="306" y="161" width="11" height="8" rx="2"/>
-          </g>
-          <!-- USB-C Socket -->
-          <rect x="136" y="84" width="26" height="52" rx="4" fill="#d4d4d8" stroke="#71717a" stroke-width="1.2"/>
-          <!-- ESP32-S3 Silicon -->
-          <rect x="202" y="76" width="66" height="68" rx="4" fill="#27272c" stroke="#52525b" stroke-width="1.2"/>
-          <text x="235" y="108" text-anchor="middle" fill="#f4f4f6" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">ESP32</text>
-          <text x="235" y="124" text-anchor="middle" fill="#a1a1aa" font-family="JetBrains Mono,monospace" font-size="10">-S3</text>
-          <!-- BOOT button -->
-          <rect x="282" y="76" width="18" height="22" rx="3" fill="#e4e4e7" stroke="#71717a"/>
-          <circle cx="291" cy="87" r="4.5" fill="#18181b"/>
-          <!-- Ceramic 2.4 GHz Antenna -->
-          <rect x="314" y="80" width="22" height="60" rx="3" fill="#c2410c"/>
-          <!-- Orange Status LED -->
-          <circle cx="291" cy="132" r="9" fill="#eb4a12" opacity=".24"/>
-          <circle cx="291" cy="132" r="4" fill="#eb4a12"/>
-          <!-- Numbered Callouts -->
-          <g font-family="Inter,sans-serif" font-size="11" font-weight="700" text-anchor="middle">
-            <line x1="136" y1="110" x2="92" y2="110" stroke="var(--txt-3)" stroke-width="1"/>
-            <circle cx="78" cy="110" r="11" fill="var(--acc)"/><text x="78" y="114" fill="#fff">1</text>
-            <line x1="291" y1="76" x2="291" y2="30" stroke="var(--txt-3)" stroke-width="1"/>
-            <circle cx="291" cy="20" r="11" fill="var(--acc)"/><text x="291" y="24" fill="#fff">2</text>
-            <line x1="235" y1="144" x2="235" y2="190" stroke="var(--txt-3)" stroke-width="1"/>
-            <circle cx="235" cy="198" r="11" fill="var(--acc)"/><text x="235" y="202" fill="#fff">3</text>
-            <line x1="336" y1="95" x2="386" y2="66" stroke="var(--txt-3)" stroke-width="1"/>
-            <circle cx="398" cy="60" r="11" fill="var(--acc)"/><text x="398" y="64" fill="#fff">4</text>
-          </g>
-        </svg>
-        <div class="callout-list">
-          <div><span class="cnum">1</span><b>USB-C HID</b> — Keyboard, Mouse &amp; Media</div>
-          <div><span class="cnum">2</span><b>BOOT Button</b> — Tap = Awake · 5s = Reset</div>
-          <div><span class="cnum">3</span><b>ESP32-S3</b> — Native USB + Wi-Fi AP/STA</div>
-          <div><span class="cnum">4</span><b>2.4 GHz Antenna</b> — Local Captive Portal</div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-lbl mono">Keychain vs Drawer</div>
-        <div class="cmp-row hi">
-          <div>
-            <div class="cmp-n">ESP·KVM</div>
-            <div class="cmp-s">Thumb-sized Wi-Fi keyboard, trackpad &amp; BIOS spammer. Uses any screen you already have.</div>
-          </div>
-          <div class="cmp-p mono">~$4</div>
-        </div>
-        <div class="cmp-row">
-          <div>
-            <div class="cmp-n">IP-KVM (PiKVM / JetKVM)</div>
-            <div class="cmp-s">Full HDMI capture + input for remote data centers. Overkill when you're standing at the desk.</div>
-          </div>
-          <div class="cmp-p mono">$70–$300</div>
-        </div>
-        <div class="cmp-row">
-          <div>
-            <div class="cmp-n">Spare USB Keyboard</div>
-            <div class="cmp-s">Takes up a drawer or backpack just for twice-a-year setup screens and BIOS rescues.</div>
-          </div>
-          <div class="cmp-p mono">$15+</div>
-        </div>
-        <div class="honest-box">
-          <b>Honest note:</b> ESP·KVM sends real USB keyboard, mouse, and media input — it does <b>not</b> capture HDMI video. Pair it with any monitor, TV, or iPad capture display.
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 3: MAKE ONE IN 3 STEPS (#make + #flash) -->
-  <section id="make" class="sec">
-    <div class="sec-hd">
-      <div>
-        <div class="kicker mono">Make One in 60 Seconds</div>
-        <h2>Get a $4 board. Flash in Chrome. Plug in.</h2>
-      </div>
-      <p class="sec-p">One universal 4 MB image works across 4 MB, 8 MB, and 16 MB ESP32-S3 boards — with or without PSRAM.</p>
-    </div>
-
-    <div class="rail">
-      <div class="rail-col">
-        <div class="step-n mono">STEP 01</div>
-        <h3>Grab an ESP32-S3</h3>
-        <p>Any board with native ESP32-S3 USB-C works out of the box (plus a short C-to-C or C-to-A cable).</p>
-        <table class="board-mini">
-          <tr><td>ESP32-S3 SuperMini</td><td class="mono">~$4</td></tr>
-          <tr><td>Seeed XIAO ESP32S3</td><td class="mono">~$7</td></tr>
-          <tr><td>ESP32-S3-DevKitC-1</td><td class="mono">~$9</td></tr>
-          <tr><td>Waveshare / M5Stack S3</td><td class="mono">~$8</td></tr>
-        </table>
-      </div>
-
-      <div id="flash" class="rail-col">
-        <div class="step-n mono">STEP 02</div>
-        <h3>Flash from your browser</h3>
-        <p>Plug the board into a computer (Chrome, Edge, or Firefox) or an Android phone (Chrome) and install ESP·KVM in one click — no IDE or CLI needed.</p>
-        <div class="flash-wrap">
-          <div class="flash-desktop">
-            <esp-web-install-button manifest="manifest.json">
-              <button slot="activate" class="btn btn-acc" style="width:100%;">
-                <svg class="i sm"><use href="#i-zap"/></svg><span>Install ESP·KVM</span>
-              </button>
-              <span slot="unsupported" class="unsupported-msg">
-                <svg class="i sm"><use href="#i-info"/></svg>Open in Chrome, Edge, or Firefox on a computer to flash over USB.
-              </span>
-              <span slot="not-allowed" class="unsupported-msg">
-                <svg class="i sm"><use href="#i-info"/></svg>Web Serial requires HTTPS.
-              </span>
-            </esp-web-install-button>
-            <span class="unsupported-msg flash-err" role="alert">
-              <svg class="i sm"><use href="#i-info"/></svg>The installer didn't load. Check your connection or content blocker, then reload.
-            </span>
-          </div>
-          <div class="flash-mobile">
-            <button type="button" class="btn btn-acc" onclick="shareFlasher(this)">
-              <svg class="i sm"><use href="#i-share"/></svg><span>Send Flasher to Desktop</span>
-            </button>
-            <button type="button" class="btn btn-sec" onclick="cp(location.href,this)">
-              <svg class="i sm"><use href="#i-copy"/></svg><span>Copy Page Link</span>
-            </button>
-          </div>
-          <details class="help">
-            <summary>Board not showing up?</summary>
-            <p>Hold the physical <code class="mono">BOOT</code> button while plugging in USB-C, release, then click Install. Also make sure your USB-C cable carries data (not charge-only).</p>
-          </details>
-        </div>
-      </div>
-
-      <div class="rail-col">
-        <div class="step-n mono">STEP 03</div>
-        <h3>Plug in &amp; join Wi-Fi</h3>
-        <p>Plug into your Mac mini, PC, or Pi. Connect your phone to the local hotspot — the controller opens automatically.</p>
-        <div class="cred-list">
-          <div class="cred-row">
-            <span>Wi-Fi</span>
-            <button type="button" class="copy-chip" onclick="cp('ESP-KVM',this)">ESP-KVM<svg class="i xs"><use href="#i-copy"/></svg></button>
-          </div>
-          <div class="cred-row">
-            <span>Password</span>
-            <button type="button" class="copy-chip" onclick="cp('12345678',this)">12345678<svg class="i xs"><use href="#i-copy"/></svg></button>
-          </div>
-          <div class="cred-row">
-            <span>Address</span>
-            <button type="button" class="copy-chip" onclick="cp('http://192.168.4.1',this)">192.168.4.1<svg class="i xs"><use href="#i-copy"/></svg></button>
-          </div>
-        </div>
-        <p style="font-size:12px;color:var(--txt-3);margin-top:4px;">Change the default password in <b>Settings</b> if leaving plugged in permanently. Hold <b>BOOT</b> for 5s anytime to reset.</p>
-      </div>
-    </div>
-
-    <footer>
-      <span class="mono">ESP·KVM · MIT Open Source</span>
-      <div class="foot-links">
-        <a href="https://github.com/Chinteyley/esp-kvm/releases" target="_blank" rel="noopener">Releases</a>
-        <a class="btn btn-sec btn-sm" href="https://github.com/Chinteyley/esp-kvm" target="_blank" rel="noopener">
-          <svg class="i xs"><use href="#i-star"/></svg>Star on GitHub
-        </a>
-      </div>
-    </footer>
-  </section>
+<!-- The set. Stills first, then the live WebGPU canvas fades in over them. -->
+<div class="stage" id="stage" aria-hidden="true">
+  <div class="frame on" data-shot="type">
+    <picture>
+      <source media="(max-aspect-ratio: 9/10)" srcset="scene/still-type-tall-night.webp">
+      <img src="scene/still-type-wide-night.webp" alt="" fetchpriority="high">
+    </picture>
+  </div>
+  <canvas class="live" id="live"></canvas>
+  <div class="shade"></div>
 </div>
 
-<script>
-const liveEl = document.getElementById('liveAnnounce');
-function announce(msg) {
-  liveEl.textContent = '';
-  requestAnimationFrame(() => { liveEl.textContent = msg; });
-}
+<header class="top">
+  <a class="name" href="#type">ESP-KVM</a>
+  <nav aria-label="Page">
+    <a class="roomy" href="#board">Boards and prices</a>
+    <a class="roomy" href="#flash">Install</a>
+    <a class="roomy" href="https://github.com/Chinteyley/esp-kvm">GitHub</a>
+    <button type="button" class="btn quiet needs-js" id="lights"><svg class="i"><use href="#i-lamp"/></svg><span>Turn lights on</span></button>
+    <button type="button" class="btn quiet square narrow" popovertarget="menu" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+  </nav>
+</header>
+<!-- On phones the header's links are in here -->
+<nav class="menu" id="menu" popover aria-label="Menu">
+  <a href="#board">Boards and prices</a>
+  <a href="#flash">Install</a>
+  <a href="https://github.com/Chinteyley/esp-kvm">GitHub</a>
+</nav>
 
-function cp(text, btn) {
-  if (!navigator.clipboard || btn.dataset.copied) return;
-  navigator.clipboard.writeText(text).then(() => {
-    const w = btn.getBoundingClientRect().width;
-    const old = btn.innerHTML;
-    btn.style.minWidth = Math.ceil(w) + 'px';
-    btn.dataset.copied = '1';
-    btn.textContent = 'Copied';
-    announce('Copied ' + text);
-    setTimeout(() => { btn.innerHTML = old; btn.style.minWidth = ''; delete btn.dataset.copied; }, 1200);
-  }).catch(() => {});
-}
+<main>
+  <section id="type" class="shot" data-shot="type">
+    <div class="sheet">
+      <h1>Plug it in. <span>Type from your phone.</span></h1>
+      <p class="lead">ESP-KVM is a <a href="#board">$4 board</a> that gives any computer a USB keyboard and mouse you work from your phone, even at the login screen or in the BIOS.</p>
+      <div class="typer needs-js">
+        <form class="typer-in" autocomplete="off">
+          <label for="type-a">Type here and watch the monitor</label>
+          <div class="field">
+            <input id="type-a" class="keys-in" type="text" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="tip-a">
+            <button type="submit" class="key">Enter</button>
+          </div>
+          <p class="tip" id="tip-a">Any password works. It stays on this page.</p>
+        </form>
+      </div>
+      <div class="actions">
+        <a class="btn primary" href="#flash">Flash a board</a>
+        <button type="button" class="btn quiet needs-js" data-operate>Try the real controls</button>
+      </div>
+    </div>
+  </section>
 
-function shareFlasher(btn) {
-  if (navigator.share) {
-    navigator.share({
-      title: 'ESP·KVM — Plug It In. Your Phone Is the Keyboard.',
-      text: 'Turn a $4 ESP32-S3 into a Wi-Fi USB keyboard for FileVault, BIOS & Mac mini setup',
-      url: location.href
-    }).catch(() => {});
-  } else {
-    cp(location.href, btn);
-  }
-}
+  <section id="plug" class="shot low" data-shot="plug">
+    <noscript><picture class="still"><source media="(max-aspect-ratio: 9/10)" srcset="scene/still-plug-tall-night.webp"><img src="scene/still-plug-wide-night.webp" alt=""></picture></noscript>
+    <div class="sheet">
+      <h2>The computer sees a plain USB keyboard</h2>
+      <p class="lead">And a plain USB mouse. Every computer already knows how to use both, so it has nothing to install.</p>
+      <ol class="path">
+        <li><b>Plug the board in.</b> The computer adds a keyboard and a mouse.</li>
+        <li><b>Join the board's own Wi-Fi.</b> Your phone connects straight to the board. It needs no internet and no account.</li>
+        <li><b>Type.</b> The keyboard and trackpad are a page in your phone's browser, served by the board. There is no app.</li>
+      </ol>
+    </div>
+  </section>
 
-// ── Studio Lighting Switcher (Daylight Studio <-> Night Desk) ──
-function currentTheme() {
-  const explicit = document.documentElement.getAttribute('data-theme');
-  if (explicit) return explicit;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-function syncThemeBtn() {
-  const dark = currentTheme() === 'dark';
-  document.getElementById('themeTxt').textContent = dark ? 'Daylight' : 'Night Desk';
-  document.getElementById('themeIco').innerHTML = '<use href="#i-' + (dark ? 'sun' : 'moon') + '"/>';
-}
-function toggleTheme() {
-  const next = currentTheme() === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  try { localStorage.setItem('espkvm_docs_theme', next); } catch (_) {}
-  syncThemeBtn();
-}
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeBtn);
-syncThemeBtn();
+  <section id="boot" class="shot" data-shot="boot">
+    <noscript><picture class="still"><source media="(max-aspect-ratio: 9/10)" srcset="scene/still-boot-tall-night.webp"><img src="scene/still-boot-wide-night.webp" alt=""></picture></noscript>
+    <div class="sheet">
+      <h2>Type where remote apps can't go</h2>
+      <div class="places" id="places">
+        <div class="place" data-place="login">
+          <h3>Login</h3>
+          <p>After a restart, an encrypted disk stays locked until someone types the password, and a remote app can't start until it opens.</p>
+          <div class="keys needs-js">
+            <button type="button" class="key" data-type="open sesame">Type a password</button>
+            <button type="button" class="key" data-send="KP 0 28">Enter</button>
+            <button type="button" class="key" data-send="KP 0 29">Esc</button>
+          </div>
+        </div>
+        <div class="place" data-place="setup">
+          <h3>Setup</h3>
+          <p>A new computer has no remote app on it yet, and it won't let you install one until Setup is finished.</p>
+          <div class="keys needs-js">
+            <button type="button" class="key" data-send="KP 0 52" aria-label="Up arrow"><svg class="i"><use href="#i-up"/></svg></button>
+            <button type="button" class="key" data-send="KP 0 51" aria-label="Down arrow"><svg class="i"><use href="#i-down"/></svg></button>
+            <button type="button" class="key" data-send="KP 0 2b">Tab</button>
+            <button type="button" class="key" data-send="KP 0 28">Enter</button>
+          </div>
+        </div>
+        <div class="place" data-place="bios">
+          <h3>BIOS</h3>
+          <p>The BIOS runs before the operating system does, so there is nothing for a remote app to run on.</p>
+          <div class="keys needs-js">
+            <button type="button" class="key" data-send="KP 0 50" aria-label="Left arrow"><svg class="i"><use href="#i-left"/></svg></button>
+            <button type="button" class="key" data-send="KP 0 4f" aria-label="Right arrow"><svg class="i"><use href="#i-right"/></svg></button>
+            <button type="button" class="key" data-send="KP 0 52" aria-label="Up arrow"><svg class="i"><use href="#i-up"/></svg></button>
+            <button type="button" class="key" data-send="KP 0 51" aria-label="Down arrow"><svg class="i"><use href="#i-down"/></svg></button>
+            <button type="button" class="key" data-send="KP 0 28">Enter</button>
+            <button type="button" class="key" data-send="KP 0 43">F10</button>
+          </div>
+        </div>
+        <div class="place" data-place="desktop">
+          <h3>Desktop</h3>
+          <p>Remote apps do reach the desktop, until its network goes down. The board is on USB and brings its own Wi-Fi.</p>
+          <div class="keys needs-js">
+            <button type="button" class="key" data-type="Back in at 2 AM. ">Type a line</button>
+            <button type="button" class="key" data-circle>Move the pointer</button>
+            <button type="button" class="key" data-send="CC e9">Volume up</button>
+          </div>
+        </div>
+      </div>
+      <div class="typer needs-js">
+        <form class="typer-in" autocomplete="off">
+          <label for="type-b">Type on this screen</label>
+          <div class="field">
+            <input id="type-b" class="keys-in" type="text" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="tip-b">
+            <button type="submit" class="key">Enter</button>
+          </div>
+          <p class="tip" id="tip-b">You can also click on the monitor itself.</p>
+        </form>
+      </div>
+      <button type="button" class="btn quiet needs-js" data-operate>Try the real controls</button>
+    </div>
+  </section>
 
-// ── Playable Plug-In Diorama Engine ──
-const stage = document.getElementById('stageFrame');
-const pill = document.getElementById('stagePill');
-const cap = document.getElementById('stageCaption');
-const spStatus = document.getElementById('spStatus');
-const spKeys = document.getElementById('spKeys');
-const mobDock = document.getElementById('mobDock');
-const boardLed = document.getElementById('boardLed');
-const boardLedHalo = document.getElementById('boardLedHalo');
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  <section id="board" class="shot long" data-shot="board">
+    <noscript><picture class="still"><source media="(max-aspect-ratio: 9/10)" srcset="scene/still-board-tall-night.webp"><img src="scene/still-board-wide-night.webp" alt=""></picture></noscript>
+    <div class="turntable needs-live" id="turntable" tabindex="0" role="slider" aria-label="Turn the board" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-valuetext="Front"></div>
+    <div class="turn-tools needs-live">
+      <button type="button" class="btn quiet square" data-turn="-1" aria-label="Turn the board left"><svg class="i"><use href="#i-turn-left"/></svg></button>
+      <span>Drag to turn it</span>
+      <button type="button" class="btn quiet square" data-turn="1" aria-label="Turn the board right"><svg class="i"><use href="#i-turn-right"/></svg></button>
+    </div>
+    <div class="sheet">
+      <h2>Get the SuperMini, about $4</h2>
+      <p class="lead">It's the cheapest board that works, and at 22.5&nbsp;×&nbsp;18&nbsp;mm it's smaller than a house key.</p>
+      <a class="btn primary" href="https://www.aliexpress.com/w/wholesale-ESP32-S3-SuperMini.html" target="_blank" rel="noopener">Find it on AliExpress</a>
+      <h3>Boards that work</h3>
+      <dl class="prices">
+        <div class="pick"><dt><a href="https://www.aliexpress.com/w/wholesale-ESP32-S3-SuperMini.html" target="_blank" rel="noopener">ESP32-S3 SuperMini</a></dt><dd class="price">$4</dd><dd>Our pick. With a short USB-C cable it hangs off the port like a USB stick.</dd></div>
+        <div><dt><a href="https://www.waveshare.com/esp32-s3-zero.htm" target="_blank" rel="noopener">Waveshare ESP32-S3-Zero</a></dt><dd class="price">$5.50</dd><dd>Much like the SuperMini, from a maker with its own shop.</dd></div>
+        <div><dt><a href="https://www.seeedstudio.com/XIAO-ESP32S3-p-5627.html" target="_blank" rel="noopener">Seeed XIAO ESP32S3</a></dt><dd class="price">$7.50</dd><dd>Just as small, with 8 MB instead of 4.</dd></div>
+        <div><dt><a href="https://shop.m5stack.com/products/atoms3u" target="_blank" rel="noopener">M5Stack AtomS3U</a></dt><dd class="price">$12.50</dd><dd>In a case, with a USB-A plug, so it needs no cable. It has no BOOT button. To flash it, hold its side button until the green light comes on.</dd></div>
+        <div><dt><a href="https://www.espressif.com/en/dev-board/esp32-s3-devkitc-1-en" target="_blank" rel="noopener">ESP32-S3-DevKitC-1</a></dt><dd class="price">$15</dd><dd>Two ports. Use the one marked USB, not UART.</dd></div>
+      </dl>
+      <p class="small">Prices are from December 2026, before shipping. Any ESP32-S3 with its native USB on a connector works, with 4, 8 or 16 MB. Most need a USB-C cable that carries data.</p>
+      <h3>What else does this job</h3>
+      <dl class="prices">
+        <div><dt><a href="https://shop.jetkvm.com/products/jetkvm-mini" target="_blank" rel="noopener">JetKVM Mini</a></dt><dd class="price">from $39</dd><dd>Also sends you the picture. Buy one if you can't stand in front of the computer.</dd></div>
+        <div><dt><a href="https://pikvm.org/buy/" target="_blank" rel="noopener">PiKVM V4</a></dt><dd class="price">from $275</dd><dd>Sends the picture too, from a ready-built Raspberry Pi.</dd></div>
+        <div><dt>A spare USB keyboard</dt><dd class="price">$15 and up</dd><dd>Works in all the same places, if you have it with you.</dd></div>
+      </dl>
+      <p class="note">ESP-KVM does not capture video. You need to see the computer's own monitor or TV.</p>
+    </div>
+  </section>
 
-let activeScen = 'mac';
-let macDots = '';
-let macIsUnlocked = false;
-let biosIdx = 0;
-let biosPopupOpen = false;
-let winCmdOpen = false;
-let piIdx = 0;
-let seqTimers = [];
+  <section id="flash" class="shot wide" data-shot="flash">
+    <noscript><picture class="still"><source media="(max-aspect-ratio: 9/10)" srcset="scene/still-flash-tall-night.webp"><img src="scene/still-flash-wide-night.webp" alt=""></picture></noscript>
+    <div class="sheet">
+      <h2>Flash it from this page</h2>
+      <div class="bench">
+        <div class="install">
+          <p class="lead if-flash">Plug the board into a computer, press Install, and pick the board from the list. It takes about 20 seconds.</p>
+          <p class="lead no-flash">This browser can't flash a board. Open this page in Chrome, Edge or Firefox on a computer, or in Chrome on Android. It takes about 20 seconds there.</p>
+          <div class="flash-here">
+            <esp-web-install-button manifest="manifest.json">
+              <button slot="activate" class="btn primary big">Install ESP-KVM</button>
+              <span slot="not-allowed" class="msg">Flashing over USB needs HTTPS. Open the https:// address of this page.</span>
+            </esp-web-install-button>
+            <div class="msg flash-err" role="alert">
+              <p>The installer didn't load. Check your connection or content blocker.</p>
+              <button type="button" class="btn" id="flash-again">Try again</button>
+            </div>
+          </div>
+          <div class="flash-away needs-js">
+            <p class="if-flash">Flashing is easiest from a computer. Send yourself this page:</p>
+            <div class="actions">
+              <button type="button" class="btn" id="share">Send flasher to a computer</button>
+              <button type="button" class="btn quiet" id="copy-link">Copy page link</button>
+            </div>
+          </div>
+          <noscript><p class="msg">The installer needs JavaScript. You can also download the firmware from <a href="https://github.com/Chinteyley/esp-kvm/releases">Releases</a>.</p></noscript>
+          <p><span class="if-flash">You need Chrome, Edge or Firefox on a computer, or Chrome on Android.</span> The same firmware fits every board listed above.</p>
+          <details class="if-flash" open>
+            <summary>Board not showing up?</summary>
+            <p>Hold the board's BOOT button while you plug it in, let go, then press Install again. Also check that the USB-C cable carries data, because some only charge.</p>
+          </details>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3>Move it to the computer you want to control</h3>
+            <p>Any USB port will do.</p>
+          </li>
+          <li>
+            <h3>Join its Wi-Fi on your phone</h3>
+            <dl class="creds">
+              <div><dt>Network</dt><dd>ESP-KVM</dd><dd><button type="button" class="btn quiet copy needs-js" data-copy="ESP-KVM" aria-label="Copy network name">Copy</button></dd></div>
+              <div><dt>Password</dt><dd>12345678</dd><dd><button type="button" class="btn quiet copy needs-js" data-copy="12345678" aria-label="Copy password">Copy</button></dd></div>
+              <div><dt>Address</dt><dd>192.168.4.1</dd><dd><button type="button" class="btn quiet copy needs-js" data-copy="http://192.168.4.1" aria-label="Copy address">Copy</button></dd></div>
+            </dl>
+            <p>The controls open by themselves. If they don't, go to the address in your browser.</p>
+          </li>
+          <li>
+            <h3>Change the Wi-Fi password</h3>
+            <p>Set your own in the controls, under Settings. The board has no login, and until you change it anyone who has read this page can join and control the computer. Hold BOOT for 5 seconds to go back to the defaults.</p>
+          </li>
+        </ol>
+        <footer>
+          <p>ESP-KVM is free and open source under the MIT licence.</p>
+          <nav aria-label="Project">
+            <a href="https://github.com/Chinteyley/esp-kvm">GitHub</a>
+            <a href="https://github.com/Chinteyley/esp-kvm/releases">Releases</a>
+            <a href="https://github.com/Chinteyley/esp-kvm/issues">Report a problem</a>
+          </nav>
+        </footer>
+      </div>
+    </div>
+  </section>
+</main>
 
-// noDock: left out of the phone-width key strip, which holds four keys
-const SCEN_KEYS = {
-  mac: [
-    { label:'•••', action:() => macTypeChar() },
-    { label:'⌫', action:() => macBackspace() },
-    { label:'Wake', noDock:true, action:() => { stage.classList.add('awake'); spStatus.textContent = 'Display awake'; } },
-    { label:'Reset', action:() => macReset() },
-    { label:'↵ Unlock', cls:'ret span2', action:() => macUnlock() }
-  ],
-  bios: [
-    { label:'↑', action:() => biosMove(-1) },
-    { label:'↓', action:() => biosMove(1) },
-    { label:'F12', cls:'ret', action:() => biosTogglePopup(true) },
-    { label:'Esc', action:() => biosTogglePopup(false) },
-    { label:'↵ Boot', noDock:true, cls:'ret span2', action:() => biosTogglePopup(true) }
-  ],
-  win: [
-    { label:'⇧+F10', cls:'ret span2', action:() => winToggleCmd(true) },
-    { label:'Esc', action:() => winToggleCmd(false) },
-    { label:'Tab', noDock:true, action:() => { spStatus.textContent = 'Focus: Next button'; } },
-    { label:'↵ Enter', cls:'ret span2', action:() => winToggleCmd(true) }
-  ],
-  pi: [
-    { label:'ip -br a', cls:'span2', action:() => piRun('ip -br a', 'eth0 UP 192.168.1.88/24') },
-    { label:'uptime', action:() => piRun('uptime', 'up 14 days, load 0.08') },
-    { label:'free -h', action:() => piRun('free -h', 'Mem: 8.0Gi · 6.9Gi free') },
-    { label:'↵ Run', cls:'ret span2', action:() => piRun('systemctl status ssh', '● ssh.service active') }
-  ]
-};
-
-function renderPlayableKeys() {
-  const list = SCEN_KEYS[activeScen];
-  spKeys.innerHTML = '';
-  mobDock.innerHTML = '';
-  list.forEach((k, idx) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'sp-k ' + (k.cls || '');
-    b.id = 'spk-' + idx;
-    b.textContent = k.label;
-    b.onclick = () => pressKey(k);
-    spKeys.appendChild(b);
-
-    if (!k.noDock) {
-      const m = document.createElement('button');
-      m.type = 'button';
-      m.className = 'sp-k ' + (k.cls && k.cls.includes('ret') ? 'ret' : '');
-      m.textContent = k.label;
-      m.onclick = () => pressKey(k);
-      mobDock.appendChild(m);
-    }
-  });
-}
-
-function pressKey(k) {
-  // A tap during the intro takes over from the script, which would otherwise keep typing
-  if (seqTimers.length) { clearTimers(); showConnected(); macReset(); }
-  blinkBoardOrange();
-  k.action();
-}
-
-function setLed(color, haloOpacity) {
-  boardLed.setAttribute('fill', color);
-  boardLedHalo.setAttribute('fill', color);
-  boardLedHalo.setAttribute('opacity', String(haloOpacity));
-}
-function blinkBoardOrange() {
-  setLed('#ff5a1f', 0.45);
-  setTimeout(() => setLed('#22c55e', 0.25), 110);
-}
-
-// Scenario Actions
-function macSync() {
-  document.getElementById('macPassDots').textContent = macDots;
-  document.getElementById('macLocked').setAttribute('opacity', macIsUnlocked ? '0' : '1');
-  document.getElementById('macUnlocked').setAttribute('opacity', macIsUnlocked ? '1' : '0');
-}
-function macTypeChar() {
-  if (macIsUnlocked) macReset();
-  if (macDots.length < 10) macDots += '•';
-  macSync();
-  spStatus.textContent = 'Typing FileVault (' + macDots.length + ' chars)';
-}
-function macBackspace() {
-  if (macIsUnlocked) { macReset(); return; }
-  macDots = macDots.slice(0, -1);
-  macSync();
-  spStatus.textContent = 'Backspace';
-}
-function macUnlock() {
-  if (macDots.length === 0) macDots = '••••••••';
-  macIsUnlocked = true;
-  macSync();
-  pill.classList.add('done');
-  cap.textContent = 'Unlocked — your turn, tap the keys';
-  spStatus.textContent = 'Unlocked ✓';
-}
-function macReset() {
-  macIsUnlocked = false;
-  macDots = '';
-  macSync();
-  pill.classList.remove('done');
-  cap.textContent = 'Your turn — tap ••• then Unlock';
-  spStatus.textContent = 'FileVault prompt';
-}
-
-function biosSync() {
-  const names = ['Samsung 990 PRO (Linux)', 'USB-C Installer', 'PXE Netboot'];
-  for (let i = 0; i < 3; i++) {
-    document.getElementById('biosBg' + i).setAttribute('fill', i === biosIdx ? '#eb4a12' : 'transparent');
-  }
-  document.getElementById('biosPopup').setAttribute('opacity', biosPopupOpen ? '1' : '0');
-  document.getElementById('biosPicked').textContent = 'Booting ' + names[biosIdx] + '…';
-}
-function biosMove(d) {
-  biosPopupOpen = false;
-  biosIdx = (biosIdx + d + 3) % 3;
-  biosSync();
-  spStatus.textContent = 'Boot row #' + (biosIdx + 1);
-}
-function biosTogglePopup(open) {
-  biosPopupOpen = open;
-  biosSync();
-  spStatus.textContent = open ? 'F12 Boot Menu open' : 'BIOS main menu';
-}
-
-function winToggleCmd(open) {
-  winCmdOpen = open;
-  document.getElementById('winCmd').setAttribute('opacity', open ? '1' : '0');
-  spStatus.textContent = open ? 'OOBE\\BYPASSNRO ✓' : 'Windows OOBE screen';
-}
-
-function piRun(cmd, out) {
-  document.getElementById('piLine1').textContent = 'pi@homelab:~$ ' + cmd;
-  document.getElementById('piLine2').textContent = out;
-  document.getElementById('piLine3').textContent = 'tty1 · USB HID ready';
-  spStatus.textContent = 'Sent: ' + cmd;
-}
-
-function clearTimers() { seqTimers.forEach(clearTimeout); seqTimers = []; }
-function later(ms, fn) { seqTimers.push(setTimeout(fn, ms)); }
-
-function showConnected() {
-  stage.classList.remove('recoil');
-  stage.classList.add('plugged', 'awake', 'led-green', 'wifi1', 'wifi2', 'wifi3');
-  setLed('#22c55e', 0.28);
-}
-
-function selectScenario(id, runIntro) {
-  activeScen = id;
-  document.querySelectorAll('.scen-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scen === id)));
-  ['mac', 'bios', 'win', 'pi'].forEach(k => {
-    document.getElementById('scr-' + k).setAttribute('opacity', k === id ? '1' : '0');
-    document.getElementById('host-' + k).setAttribute('opacity', k === id ? '1' : '0');
-  });
-  renderPlayableKeys();
-
-  if (id === 'mac' && runIntro) {
-    replaySequence();
-    return;
-  }
-  clearTimers();
-  showConnected();
-  pill.classList.add('done');
-
-  if (id === 'mac') {
-    cap.textContent = 'Your turn — tap keys on the phone';
-    macUnlock();
-  } else if (id === 'bios') {
-    biosIdx = 0; biosPopupOpen = false; biosSync();
-    cap.textContent = 'Tower PC · Try ↑ ↓ and F12';
-    spStatus.textContent = 'UEFI BIOS active';
-  } else if (id === 'win') {
-    winToggleCmd(false);
-    cap.textContent = 'Windows Setup · Try ⇧+F10';
-    spStatus.textContent = 'Windows OOBE active';
-  } else if (id === 'pi') {
-    cap.textContent = 'Raspberry Pi · Try running a command';
-    spStatus.textContent = 'Linux tty1 active';
-  }
-}
-
-function replaySequence() {
-  clearTimers();
-  if (activeScen !== 'mac') selectScenario('mac', false);
-  macIsUnlocked = false;
-  macDots = '';
-  macSync();
-  pill.classList.remove('done');
-
-  if (reducedMotion) {
-    showConnected();
-    macDots = '••••••••';
-    macUnlock();
-    return;
-  }
-
-  stage.classList.remove('plugged', 'recoil', 'awake', 'led-green', 'wifi1', 'wifi2', 'wifi3');
-  setLed('#52525b', 0);
-  cap.textContent = 'Plugging $4 ESP32-S3 into USB-C…';
-  spStatus.textContent = 'Waiting for USB…';
-
-  // 1. Slide board into Mac mini front USB-C with 2px recoil click
-  later(120, () => stage.classList.add('plugged'));
-  later(680, () => stage.classList.add('recoil'));
-  later(770, () => stage.classList.remove('recoil'));
-
-  // 2. Orange LED blinks 3x -> settles emerald green
-  later(760, () => { setLed('#ff5a1f', 0.5); cap.textContent = 'Enumerated as USB keyboard'; });
-  later(880, () => setLed('#52525b', 0));
-  later(980, () => setLed('#ff5a1f', 0.5));
-  later(1080, () => setLed('#52525b', 0));
-  later(1180, () => { setLed('#22c55e', 0.3); stage.classList.add('led-green'); spStatus.textContent = 'Mac mini · USB ready'; });
-
-  // 3. Wi-Fi arcs ripple from board -> phone
-  later(1240, () => stage.classList.add('wifi1'));
-  later(1360, () => stage.classList.add('wifi2'));
-  later(1480, () => stage.classList.add('wifi3'));
-
-  // 4. Monitor wakes up
-  later(1580, () => { stage.classList.add('awake'); cap.textContent = 'Typing FileVault password…'; });
-
-  // 5. Password dots type in (90ms cadence) while key depresses on phone
-  const kType = () => document.getElementById('spk-0');
-  for (let i = 0; i < 8; i++) {
-    later(1960 + i * 95, () => {
-      macDots += '•';
-      macSync();
-      blinkBoardOrange();
-      const btn = kType();
-      if (btn) { btn.classList.add('pressed'); setTimeout(() => btn.classList.remove('pressed'), 70); }
-      spStatus.textContent = 'Typing FileVault (' + macDots.length + ')';
-    });
-  }
-
-  // 6. Return pulses -> Unlocked!
-  later(2880, () => {
-    const ret = document.getElementById('spk-4');
-    if (ret) { ret.classList.add('pressed'); setTimeout(() => ret.classList.remove('pressed'), 130); }
-    blinkBoardOrange();
-    macUnlock();
-    seqTimers = [];
-  });
-}
-
-renderPlayableKeys();
-replaySequence();
-</script>
+<!-- The board's own control page. site.js puts it in here the first time it is opened. -->
+<dialog class="operate" id="operate" aria-labelledby="operate-title">
+  <canvas id="mirror" width="1280" height="800" role="img" aria-label="The monitor you are controlling"></canvas>
+  <div class="operate-bar">
+    <h2 id="operate-title" tabindex="-1" autofocus>The board's control page</h2>
+    <button type="button" class="btn quiet" id="operate-close">Close</button>
+  </div>
+  <div id="operate-announce" class="sr-only" aria-live="polite"></div>
+  <div class="operate-app" id="operate-app"><p id="operate-wait">Loading the controls</p></div>
+</dialog>
 </body>
 </html>

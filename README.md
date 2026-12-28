@@ -2,7 +2,7 @@
 
 Turn any **$4 ESP32-S3** into a zero-driver, plug-and-play **Wi-Fi USB Keyboard, Trackpad, Media Remote, Keep-Awake Dongle & Macro Runner**—ideal for setting up a headless Mac mini, mini PC, homelab server, or BIOS screen using just your phone, iPad, or laptop.
 
-**[Install in 1 Click via Browser (ESP Web Tools)](https://chinteyley.github.io/esp-kvm/)** *(Chrome / Edge)*
+**[Install in 1 Click via Browser (ESP Web Tools)](https://chinteyley.github.io/esp-kvm/)** *(Chrome, Edge or Firefox on a computer, or Chrome on Android)*
 
 ---
 
@@ -10,18 +10,18 @@ Turn any **$4 ESP32-S3** into a zero-driver, plug-and-play **Wi-Fi USB Keyboard,
 
 - **Real USB HID Hardware (Zero Drivers):** Uses the ESP32-S3's native USB-OTG (`TinyUSB`) to enumerate as a standard physical **USB Keyboard + Mouse + Consumer Control (Media/Brightness)**. Works in **macOS Setup Assistant, FileVault login, Recovery Mode, Windows OOBE, Linux TTY, and UEFI/BIOS**.
 - **Works Completely Offline:** Broadcasts its own Wi-Fi hotspot (`ESP-KVM` / `12345678`) with a Captive Portal at `http://192.168.4.1`, and optionally joins your 2.4 GHz home Wi-Fi (`http://esp-kvm.local`) in `AP+STA` mode.
-- **Zero External Frontend Dependencies:** The entire dark-mode mobile & desktop UI lives in flash—loads instantly even with no internet.
+- **Zero External Frontend Dependencies:** The whole page, light and dark, for phone and laptop, lives in flash—loads instantly even with no internet.
 - **Universal ESP32-S3 Support:** Default build requires no PSRAM and fits on 4 MB, 8 MB, and 16 MB boards.
 
 ## Features
 
-| Tab | Capabilities |
+| Tab | What it does |
 |---|---|
-| **Keyboard** | Live desktop physical keyboard capture (`event.code` → raw USB HID Usage Page 0x07), iPad/iPhone soft keyboard fallback, live keycap HUD, sticky modifiers, **Mac / Windows / BIOS** shortcut switcher, inverted-T arrows, **Media & Brightness keys** (`⏮ ⏯ ⏭ 🔇 🔉 🔊 ☀- ☀+`) |
-| **Trackpad** | Dot-grid touch surface with 1-finger move/tap, 2-finger right-click, 2-finger vertical scroll & horizontal pan, **Drag Lock**, speed slider, and an **on-chip Keep-Awake mouse jiggler** (works even after closing your browser) |
-| **Paste** | Paste long passwords/Apple IDs/commands with Fast / Normal / Safe-BIOS typing speeds, chunked progress bar + instant Stop, and browser-local **Quick Snippets** |
-| **Macros** | Built-in setup recipes + script runner (`STRING`, `STRINGLN`, `DELAY`, `KEY MOD+KEY`, `F1-F12`, `REPEAT`) with browser-saved custom macros |
-| **Settings** | Live device status (USB mount, heap, RSSI, clients), optional Home Wi-Fi setup, custom Hotspot SSID/password, **Browser Web OTA `.bin` uploader**, and 1-click **Reboot to USB Flash Mode** |
+| **Control** | Trackpad (tap to click, two fingers to scroll or right-click, hold to drag), a scroll strip, and the phone's own keyboard with a row of extra keys above it. On a laptop, **Drive with this computer** sends your real keyboard and mouse. **Release** lets go of every held key. |
+| **Control: Login, Setup, Startup or BIOS, Desktop** | Say what is on the computer's screen and get the few keys that place needs: type a password and press Enter, move through a setup assistant, or repeat the startup key while it boots. |
+| **Text** | Types long passwords and commands at a speed the computer can keep up with, shows progress, and stops when you say so. Snippets are saved in your browser. |
+| **Shortcuts** | Common shortcuts for a Mac or a PC, modifier keys, function keys, sound and screen keys, and macros (`STRING`, `STRINGLN`, `DELAY`, `KEY MOD+KEY`, `F1-F12`, `REPEAT`). |
+| **Settings** | Keep awake (runs on the board, even with the page closed), pointer speed, light or dark, home Wi-Fi, hotspot name and password, firmware updates over Wi-Fi, and install mode. |
 
 ### Physical `BOOT` Button (GPIO 0)
 - **Short press:** Toggle on-chip **Keep-Awake** mouse jiggler.
@@ -44,7 +44,7 @@ Any ESP32-S3 board with its **native USB port** exposed (GPIO 19/20):
 ## Quick Start
 
 ### Option A: 1-Click Web Flasher (Recommended)
-1. Open **[https://chinteyley.github.io/esp-kvm/](https://chinteyley.github.io/esp-kvm/)** in Chrome or Edge.
+1. Open **[https://chinteyley.github.io/esp-kvm/](https://chinteyley.github.io/esp-kvm/)** in Chrome, Edge or Firefox on a computer, or Chrome on Android.
 2. Plug in your ESP32-S3 (if not detected, hold **BOOT** while plugging in USB-C).
 3. Click **Install** — done in ~20 seconds.
 
@@ -89,6 +89,14 @@ pio run -e esp32s3-16mb -t upload
 - `POST /api/bootloader` — Switches USB PHY to CDC/JTAG and reboots into ROM download mode
 - Browsers may only `POST` from the device's own page. Requests from another website get `403`; scripts that send no `Origin` header are unaffected.
 - **USB CDC Serial (`115200`):** Accepts `STATUS`, `RESET_WIFI`, and `BOOTLOADER`.
+
+---
+
+## The website and the control page
+
+- `web/index.html` is the control page the board serves. After changing it, run `python3 scripts/build_web_ui.py`. That packs it into `src/web_ui.h` and writes `docs/app/index.html`, the copy visitors can try on the website.
+- `docs/` is the website. Its 3D server room is drawn with [vgpu](https://www.npmjs.com/package/vgpu) on WebGPU, and browsers without WebGPU get still pictures instead.
+- `site/` holds the source of that 3D scene. Run `bun install && bun run build` inside it to rebuild `docs/scene/`.
 
 ---
 

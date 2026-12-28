@@ -1645,12 +1645,14 @@ function enqueueEv(cmd) {
   drainQueue();
 }
 
-function enqueueType(text, delayMs) {
+// Resolves once the device has done the job
+function enqueueJob(job) {
   return new Promise((resolve, reject) => {
-    hidQueue.push({ t:'type', text, delayMs, resolve, reject });
+    hidQueue.push({ ...job, resolve, reject });
     drainQueue();
   });
 }
+const enqueueType = (text, delayMs) => enqueueJob({ t:'type', text, delayMs });
 
 async function sendJob(job) {
   const tag = 's=' + HID_SESSION + '&n=' + (++hidSeq);
@@ -1682,6 +1684,7 @@ function dropQueue(err) {
 async function drainQueue() {
   if (hidBusy) return;
   hidBusy = true;
+  await null;  // everything this event still queues goes out in the same request
   while (hidQueue.length > 0) {
     const job = hidQueue.shift();
     const t0 = performance.now();
@@ -1862,7 +1865,9 @@ function releaseAll() {
   armedMods = 0; lockedMods = 0;
   stopSpam();
   syncModButtons();
-  sendReleaseAllSilent();
+  typeAbort = macroAbort = true;
+  dropQueue(new Error('Released'));
+  drainQueue();
   toast('Released all keys & mouse');
 }
 
@@ -2106,7 +2111,7 @@ function sendCaptureText(done) {
   pushEcho(added);
   const chars = Array.from(added);
   if (chars.length > 32) {
-    typeTextChunked(added, true);
+    for (let i = 0; i < added.length; i += TYPE_STEP) enqueueType(added.slice(i, i + TYPE_STEP), typeDelay).catch(() => {});
   } else if (chars.length === 1 && (armedMods | lockedMods) && usKeyFor(added)) {
     const [mod, hid] = usKeyFor(added);
     tap(hid <= 0x1D ? 0 : mod, hid, added);
@@ -2118,12 +2123,13 @@ function sendCaptureText(done) {
 capEl.addEventListener('input', (e) => sendCaptureText(!e.isComposing));
 capEl.addEventListener('compositionend', () => sendCaptureText(true));
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) sendReleaseAllSilent(); });
 // Switching apps leaves the textarea focused but swallows the keyups
-window.addEventListener('blur', () => {
+function letGo() {
   clearTimeout(holdTimer);
   if (isHolding()) sendReleaseAllSilent();
-});
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+window.addEventListener('blur', letGo);
 
 // Trackpad
 const padWrap = document.getElementById('padWrap');
@@ -2355,7 +2361,7 @@ function clearPaste() { document.getElementById('paste').value = ''; onPasteInpu
 // The device replies once a request is fully typed, so each one has to stay short
 const TYPE_STEP = 16;
 
-async function typeTextChunked(txt, quiet) {
+async function typeTextChunked(txt) {
   if (!txt) return;
   if (typingActive) { typeAbort = true; return; }
   typingActive = true;
@@ -2363,33 +2369,27 @@ async function typeTextChunked(txt, quiet) {
   const prog = document.getElementById('progWrap');
   const bar = document.getElementById('progBar');
   const tBtn = document.getElementById('typeBtn');
-  if (!quiet) {
-    prog.style.display = 'block';
-    tBtn.className = 'btn btn-danger';
-    tBtn.innerHTML = I('stop') + '<span>Stop</span>';
-  }
+  prog.style.display = 'block';
+  tBtn.className = 'btn btn-danger';
+  tBtn.innerHTML = I('stop') + '<span>Stop</span>';
   let result = 'Typed ' + txt.length + ' chars';
   try {
     for (let i = 0; i < txt.length; i += TYPE_STEP) {
       if (typeAbort) { result = 'Typing stopped'; break; }
       const part = txt.slice(i, i + TYPE_STEP);
       await enqueueType(part, typeDelay);
-      if (!quiet) {
-        const done = Math.min(txt.length, i + part.length);
-        bar.style.width = Math.round((done / txt.length) * 100) + '%';
-        document.getElementById('pasteMeta').textContent = done + '/' + txt.length + ' chars';
-      }
+      const done = Math.min(txt.length, i + part.length);
+      bar.style.width = Math.round((done / txt.length) * 100) + '%';
+      document.getElementById('pasteMeta').textContent = done + '/' + txt.length + ' chars';
     }
   } catch (_) {
-    result = 'Typing failed — check the Wi-Fi link';
+    result = typeAbort ? 'Typing stopped' : 'Typing failed — check the Wi-Fi link';
   }
   typingActive = false;
-  if (!quiet) {
-    tBtn.className = 'btn btn-primary';
-    tBtn.innerHTML = I('type') + '<span>Type Text</span>';
-    setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0%'; onPasteInput(); }, 400);
-    toast(result);
-  }
+  tBtn.className = 'btn btn-primary';
+  tBtn.innerHTML = I('type') + '<span>Type Text</span>';
+  setTimeout(() => { prog.style.display = 'none'; bar.style.width = '0%'; onPasteInput(); }, 400);
+  toast(result);
 }
 
 function sendPaste(withEnter) {
@@ -2397,7 +2397,7 @@ function sendPaste(withEnter) {
   let txt = document.getElementById('paste').value;
   if (!txt && !withEnter) return;
   if (withEnter) txt += '\n';
-  typeTextChunked(txt, false);
+  typeTextChunked(txt);
 }
 
 function loadJson(k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (_) { return []; } }
@@ -2423,10 +2423,10 @@ function renderSnippets() {
     bEye.onclick = () => { if (rev) revealedSnips.delete(idx); else revealedSnips.add(idx); renderSnippets(); };
     const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'btn btn-primary';
     b1.style.minHeight = '30px'; b1.innerHTML = I('type', 'xs') + '<span>Type</span>';
-    b1.onclick = () => typeTextChunked(s.text, false);
+    b1.onclick = () => typeTextChunked(s.text);
     const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn btn-chip';
     b2.innerHTML = I('ret', 'xs'); b2.setAttribute('aria-label', 'Type and press Return');
-    b2.onclick = () => typeTextChunked(s.text + '\n', false);
+    b2.onclick = () => typeTextChunked(s.text + '\n');
     const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn btn-danger';
     bDel.style.minHeight = '30px'; bDel.style.padding = '0 8px'; bDel.innerHTML = I('trash', 'xs');
     bDel.setAttribute('aria-label', 'Delete snippet');
@@ -2518,10 +2518,10 @@ async function execMacroLine(line) {
       else if (NAME_TO_HID[t]) hid = NAME_TO_HID[t];
       else throw new Error('Unknown key "' + t + '"');
     }
-    enqueueEv('KP ' + mod.toString(16) + ' ' + hid.toString(16));
+    await enqueueJob({ t:'ev', lines:['KP ' + mod.toString(16) + ' ' + hid.toString(16)] });
     await sleep(40);
   } else if (NAME_TO_HID[cmd]) {
-    enqueueEv('KP 0 ' + NAME_TO_HID[cmd].toString(16));
+    await enqueueJob({ t:'ev', lines:['KP 0 ' + NAME_TO_HID[cmd].toString(16)] });
     await sleep(40);
   } else {
     throw new Error('Unknown command "' + cmd + '"');
@@ -2578,6 +2578,7 @@ async function runMacro(srcOverride) {
       try {
         await execMacroLine(steps[i]);
       } catch (e) {
+        if (macroAbort) break;
         failure = 'Line ' + (i + 1) + ': ' + (e.message.startsWith('Unknown') ? e.message : 'send failed, check the Wi-Fi link');
         break;
       }

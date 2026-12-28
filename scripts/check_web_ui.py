@@ -2,6 +2,7 @@
 """Validates the committed Web UI and release metadata:
 - the <script> in web/index.html passes `node --check`
 - src/web_ui.h was regenerated from the current web/index.html
+- docs/app/index.html was regenerated from it and web/demo.js
 - docs/manifest.json carries the same version as platformio.ini
 """
 
@@ -12,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from build_web_ui import demo_page
 
 root = Path(__file__).resolve().parent.parent
 web_ui = root / "web" / "index.html"
@@ -39,6 +42,13 @@ if gzip.decompress(packed) != text.encode("utf-8"):
     sys.exit(1)
 
 print("OK: src/web_ui.h matches web/index.html.")
+
+demo = root / "docs" / "app" / "index.html"
+if not demo.exists() or demo.read_text(encoding="utf-8") != demo_page(root):
+    print("ERROR: docs/app/index.html is stale. Run: python3 scripts/build_web_ui.py", file=sys.stderr)
+    sys.exit(1)
+
+print("OK: docs/app/index.html matches web/index.html and web/demo.js.")
 
 m = re.search(r'ESP_KVM_VERSION=\\"([^"\\]+)\\"', (root / "platformio.ini").read_text(encoding="utf-8"))
 if not m:

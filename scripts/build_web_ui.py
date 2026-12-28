@@ -2,6 +2,7 @@
 """Pre-build script for PlatformIO (and standalone CLI):
 Reads web/index.html, validates embedded JS syntax if `node` is present,
 gzips it at level 9, and writes src/web_ui.h as a PROGMEM byte array.
+Also writes docs/app/index.html, the same page with web/demo.js in front, for the website.
 """
 
 import gzip
@@ -10,6 +11,18 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+
+def demo_page(project_dir: Path) -> str:
+    """The control page as the website shows it, with web/demo.js standing in for a board."""
+    page = (project_dir / "web" / "index.html").read_text(encoding="utf-8")
+    demo = (project_dir / "web" / "demo.js").read_text(encoding="utf-8")
+    version = re.search(r'ESP_KVM_VERSION=\\"([^"\\]+)\\"', (project_dir / "platformio.ini").read_text(encoding="utf-8"))
+    if not version:
+        raise RuntimeError("No ESP_KVM_VERSION found in platformio.ini")
+    demo = demo.replace("__VERSION__", version.group(1))
+    page = page.replace("<title>", '<meta name="robots" content="noindex">\n<title>', 1)
+    return page.replace("<script>", f"<script>\n{demo}</script>\n<script>", 1)
 
 
 def generate_web_ui(project_dir: Path) -> None:
@@ -53,6 +66,9 @@ def generate_web_ui(project_dir: Path) -> None:
     content = "\n".join(lines)
     if not out_path.exists() or out_path.read_text(encoding="utf-8") != content:
         out_path.write_text(content, encoding="utf-8")
+    demo_path = project_dir / "docs" / "app" / "index.html"
+    demo_path.parent.mkdir(exist_ok=True)
+    demo_path.write_text(demo_page(project_dir), encoding="utf-8")
     print(f"[build_web_ui] {html_path.name}: {len(raw_bytes)} B -> {len(gz)} B gzip ({len(gz)*100//len(raw_bytes)}%)")
 
 

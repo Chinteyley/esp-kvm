@@ -31,7 +31,7 @@ struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1
 
 @fragment fn fs_main(in: Out) -> @location(0) vec4f {
   let picked = textureSampleBias(picture, fine, in.uv, screen.look.z).rgb;
-  // Rounded corners, antialiased in the shader because the glass around them is black anyway.
+  // Rounded corners, faded to black here so they are smooth against the black glass.
   let size = vec2f(screen.look.y, 1.0) * 0.5;
   let r = screen.look.x;
   let q = abs(in.uv - 0.5) * 2.0 * size - size + r;
@@ -45,6 +45,8 @@ struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1
   let r3 = reflect(-v, n);
   let f = 0.04 + 0.96 * pow(1.0 - saturate(dot(n, v)), 5.0);
   let room = mix(textureSampleLevel(probeNight, fine, r3, 1.5).rgb, textureSampleLevel(probeDay, fine, r3, 1.5).rgb, globals.eye.w);
+  // The phone's own corners are round too, so a square picture would stick out past them.
+  if (screen.look.w > 0.5 && edge > 0.0) { discard; }
   let color = picked * inside * mix(globals.monitorCentre.w, globals.phoneCentre.w, screen.look.w) + room * f * 0.6 + vec3f(0.002);
   if (PASS == 1u) { return vec4f(color, max(in.world.y, 0.0)); }
   let depth = dot(in.world - globals.eye.xyz, globals.forward.xyz);

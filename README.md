@@ -83,11 +83,12 @@ pio run -e esp32s3-16mb -t upload
   - `KR` — Release them only if this session (`?s=`) is the one holding
   - `HB` — Heartbeat while something is held (see below)
   - Optional query `?s=<session_hex>&n=<counter>`: a resend with the same `n` is ignored, so retries never type twice. Whatever that session holds is released 4 s after its last request, so send `HB` every second while holding. Only one session holds at a time: a new `KD` or `MD` from another one releases the first.
-- `POST /api/type?delay=12` — Types plain text body over USB HID
+- `POST /api/type?delay=12` — Types plain text body over USB HID. `delay` is how long each key is held in ms (4 to 60). Below 4, each key replaces the one before it, which is about 1 ms per character.
+- `GET /api/ws?s=<session_hex>` — WebSocket for the two calls above, without waiting for each reply. Send `<n>\n<commands>` for `/api/ev` or `<n> <delay>\n<text>` for `/api/type`, up to 2048 bytes each. The board answers with the last `<n>` it has carried out, which covers all before it. Keep at most 6 messages unanswered: many more can fill the board's Wi-Fi buffers and take it off the network.
 - `POST /api/jiggle` — Form params `enabled=0|1`, `interval=5..300`
 - `POST /api/ota` — Multipart `.bin` firmware upload
 - `POST /api/bootloader` — Switches USB PHY to CDC/JTAG and reboots into ROM download mode
-- Browsers may only `POST` from the device's own page. Requests from another website get `403`; scripts that send no `Origin` header are unaffected.
+- Browsers may only `POST` or open the WebSocket from the device's own page. Requests from another website get `403`; scripts that send no `Origin` header are unaffected.
 - **USB CDC Serial (`115200`):** Accepts `STATUS`, `RESET_WIFI`, and `BOOTLOADER`.
 
 ---

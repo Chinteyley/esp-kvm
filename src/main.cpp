@@ -10,8 +10,12 @@
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <base64.h>
 #include <esp_timer.h>
 #include <lwip/sockets.h>
+#include <mbedtls/sha1.h>
+
+#include <string>
 
 #include "esp32-hal-tinyusb.h"
 #include "tusb.h"
@@ -57,34 +61,60 @@ static void restartIfStuck(void *) {
 // one before serving the next, which freezes typing, so connections are parked
 // here and only handed over once their request has arrived. Input requests also keep
 // their connection open, which saves a TCP handshake per keystroke.
+//
+// The control page goes further and turns one connection into a WebSocket, so it can send
+// input without waiting for each reply. The board answers with the number of the last message
+// it has carried out, which covers the ones before it too.
 class KvmServer : public WebServer {
  public:
   using WebServer::WebServer;
+  using MessageHandler = uint32_t (*)(uint32_t session, const String &message);
+
+  void onMessage(MessageHandler handler) { _onMessage = handler; }
+
+  // Call from a request handler: the connection it came in on becomes a WebSocket
+  void acceptSocket(const String &key, uint32_t session) {
+    String salted = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+    uint8_t digest[20];
+    mbedtls_sha1_ret(reinterpret_cast<const uint8_t *>(salted.c_str()), salted.length(), digest);
+    String reply = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                   "Sec-WebSocket-Accept: " + base64::encode(digest, sizeof(digest)) + "\r\n\r\n";
+    _currentClient.write(reply.c_str(), reply.length());
+    _acceptedSession = session;
+  }
 
   void handleClient() override {
     for (auto &slot : _slots) {
       if (!slot.used) {
         slot.client = _server.available();
-        slot.used = slot.client;
+        slot.used = slot.client.fd() >= 0;  // as a bool it would ask connected(), see isConnected()
         slot.idleMs = kNewIdleMs;
         slot.sinceMs = millis();
-        if (slot.used) detectVanishedPeer(slot.client.fd());
+        if (slot.used) tuneConnection(slot.client.fd());
       }
       if (!slot.used) continue;
-      if (slot.client.available() > 0) {
+      if (slot.isSocket) {
+        if (!serveSocket(slot)) slot = Slot();
+      } else if (slot.client.available() > 0) {
         _currentClient = slot.client;
         _currentClient.setTimeout(1);  // seconds; the base class leaves it at 5
         _currentStatus = HC_WAIT_READ;
         _statusChange = millis();
         _keptAlive = false;
+        _acceptedSession = 0;
+        errno = 0;  // the base class starts with connected(), see isConnected()
         WebServer::handleClient();
-        if (_keptAlive) {
+        if (_acceptedSession != 0) {
+          slot.isSocket = true;
+          slot.session = _acceptedSession;
+          slot.sinceMs = millis();
+        } else if (_keptAlive) {
           slot.idleMs = kReusedIdleMs;
           slot.sinceMs = millis();
         } else {
           slot = Slot();
         }
-      } else if (!slot.client.connected() || millis() - slot.sinceMs > slot.idleMs) {
+      } else if (!isConnected(slot.client) || millis() - slot.sinceMs > slot.idleMs) {
         slot = Slot();
       }
     }
@@ -111,17 +141,107 @@ class KvmServer : public WebServer {
  private:
   static constexpr unsigned long kNewIdleMs = 5000;
   static constexpr unsigned long kReusedIdleMs = 30000;
+  static constexpr size_t kMaxMessage = 2048;
+  static constexpr unsigned long kAnswerEveryMs = 20;
+  static constexpr uint8_t kText = 0x1, kClose = 0x8, kPing = 0x9, kPong = 0xA;  // frame types
   bool _keptAlive = false;
+  uint32_t _acceptedSession = 0;
+  MessageHandler _onMessage = nullptr;
   struct Slot {
     WiFiClient client;
     unsigned long sinceMs = 0;
     unsigned long idleMs = 0;
     bool used = false;
+    bool isSocket = false;
+    uint32_t session = 0;
+    std::string received;  // WebSocket bytes that do not make a whole frame yet
+    uint32_t unanswered = 0;  // number of the last message carried out, 0 once answered
+    unsigned long answeredMs = 0;
   };
-  Slot _slots[6];
+  Slot _slots[8];
 
-  // Notice a phone that left Wi-Fi in about 11 s instead of the default 2 hours
-  static void detectVanishedPeer(int fd) {
+  // With unread data waiting, connected() judges by whatever errno was left behind, so one
+  // connection closing would take the next healthy one with it.
+  static bool isConnected(WiFiClient &client) {
+    errno = 0;
+    return client.connected();
+  }
+
+  // Returns false once the socket is finished
+  bool serveSocket(Slot &slot) {
+    // One read per pass, so a long paste cannot keep other connections and loop() waiting
+    char chunk[512];
+    if (slot.client.available() > 0) {
+      int n = slot.client.read(reinterpret_cast<uint8_t *>(chunk), sizeof(chunk));
+      if (n <= 0) return false;
+      slot.received.append(chunk, n);
+      slot.sinceMs = millis();
+      if (!takeFrames(slot)) return false;
+    }
+    if (!answer(slot)) return false;
+    return isConnected(slot.client);
+  }
+
+  // Browsers mask every frame and send messages as short as ours in one piece, so
+  // anything else is not our page.
+  bool takeFrames(Slot &slot) {
+    while (slot.received.size() >= 2) {
+      const auto *in = reinterpret_cast<const uint8_t *>(slot.received.data());
+      const bool whole = in[0] & 0x80, masked = in[1] & 0x80;
+      const uint8_t opcode = in[0] & 0x0F;
+      size_t length = in[1] & 0x7F, header = 6;
+      if (!whole || !masked || length == 127) return false;
+      if (length == 126) {
+        if (slot.received.size() < 4) return true;
+        length = (in[2] << 8) | in[3];
+        header = 8;
+      }
+      if (length > kMaxMessage) return false;
+      if (slot.received.size() < header + length) return true;
+      const uint8_t *mask = in + header - 4;
+      String message;
+      message.reserve(length);
+      for (size_t i = 0; i < length; i++) message += static_cast<char>(in[header + i] ^ mask[i % 4]);
+      slot.received.erase(0, header + length);
+      if (opcode == kClose) return false;
+      if (opcode == kPing && !sendFrame(slot, kPong, message)) return false;
+      if (opcode == kText) {
+        uint32_t number = _onMessage(slot.session, message);
+        if (number != 0) slot.unanswered = number;
+        if (millis() - slot.answeredMs >= kAnswerEveryMs && !answer(slot)) return false;
+      }
+    }
+    return true;
+  }
+
+  // An answer that does not fit right now stays due, and the next one covers it
+  static bool answer(Slot &slot) {
+    if (slot.unanswered == 0) return true;
+    errno = 0;
+    if (!sendFrame(slot, kText, String(slot.unanswered))) return false;
+    if (errno == EWOULDBLOCK) return true;
+    slot.unanswered = 0;
+    slot.answeredMs = millis();
+    return true;
+  }
+
+  // Never waits for room: one page that stopped reading would hold up everyone's input.
+  // Returns false if the connection is broken, and sets EWOULDBLOCK if nothing was sent.
+  static bool sendFrame(Slot &slot, uint8_t opcode, const String &payload) {
+    if (payload.length() > 125) return false;  // longer ones need another header; control frames may not be
+    String frame;
+    frame += static_cast<char>(0x80 | opcode);
+    frame += static_cast<char>(payload.length());
+    frame += payload;
+    int sent = ::send(slot.client.fd(), frame.c_str(), frame.length(), MSG_DONTWAIT);
+    return sent == static_cast<int>(frame.length()) || (sent < 0 && errno == EWOULDBLOCK);
+  }
+
+  static void tuneConnection(int fd) {
+    // Replies go out in two small writes, and the second would wait for the first to be acknowledged
+    int noDelay = 1;
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &noDelay, sizeof(noDelay));
+    // Notice a phone that left Wi-Fi in about 11 s instead of the default 2 hours
     int idle = 5, interval = 2, count = 3;
     setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
     setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
@@ -316,10 +436,10 @@ static void setHostCaps(bool on) {
 static constexpr char kPlain[] = "abcdefghijklmnopqrstuvwxyz1234567890\n\1\b\t -=[]\\\1;'`,./";
 static constexpr char kShifted[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\1\1\1\1\1_+{}|\1:\"~<>?";
 
-// Types one ASCII character on a US-layout host regardless of its Caps Lock
-static void typeChar(char c, uint16_t holdMs = 18, uint16_t gapMs = 8) {
-  if (c <= '\1') return;
-  uint8_t mod = 0;
+// The key that types this character on a US layout. False if there is none.
+static bool findUsKey(char c, uint8_t &mod, uint8_t &hid) {
+  if (c <= '\1') return false;
+  mod = 0;
   const char *table = kPlain;
   const char *at = strchr(kPlain, c);
   if (at == nullptr) {
@@ -327,10 +447,40 @@ static void typeChar(char c, uint16_t holdMs = 18, uint16_t gapMs = 8) {
     table = kShifted;
     at = strchr(kShifted, c);
   }
-  if (at == nullptr) return;
+  if (at == nullptr) return false;
+  hid = static_cast<uint8_t>(0x04 + (at - table));
+  return true;
+}
+
+// Types one ASCII character on a US-layout host regardless of its Caps Lock
+static void typeChar(char c, uint16_t holdMs = 18, uint16_t gapMs = 8) {
+  uint8_t mod, hid;
+  if (!findUsKey(c, mod, hid)) return;
   if (isalpha(static_cast<unsigned char>(c))) setHostCaps(false);
-  sendKeyTap(mod, static_cast<uint8_t>(0x04 + (at - table)), holdMs, gapMs);
+  sendKeyTap(mod, hid, holdMs, gapMs);
   noteProgress();
+}
+
+// Types as fast as the host reads reports, about one character per millisecond: each key
+// takes the place of the one before it. A release goes in between only where the host could
+// miss the change, which is a repeated or held key or a different Shift state.
+static void typeFast(const String &text) {
+  uint8_t lastMod = 0, lastHid = 0;
+  for (char c : text) {
+    uint8_t mod, hid;
+    if (!findUsKey(c, mod, hid)) continue;
+    if (isalpha(static_cast<unsigned char>(c))) setHostCaps(false);
+    bool wasHeld = removeKey(gKeys, hid);
+    if (wasHeld || (lastHid != 0 && (hid == lastHid || mod != lastMod))) syncKeys();
+    KeyReport rep = gKeys;
+    rep.modifiers = mod;
+    addKey(rep, hid);
+    sendKeyReport(rep);
+    lastMod = mod;
+    lastHid = hid;
+    noteProgress();
+  }
+  syncKeys();
 }
 
 static void sendConsumerTap(uint16_t code) {
@@ -425,19 +575,19 @@ static String jsonEscape(const String &in) {
 }
 
 static uint32_t sessionId() { return strtoul(server.arg("s").c_str(), nullptr, 16); }
+static uint32_t sequenceNumber() { return strtoul(server.arg("n").c_str(), nullptr, 10); }
 
 // The web UI numbers its requests (?s=<session hex>&n=<sequence>) so it can retry
-// one whose reply got lost without the host seeing the keystrokes twice.
-static bool alreadyHandled() {
+// one whose reply got lost without the host seeing the keystrokes twice. The numbers keep
+// counting across its WebSocket and plain requests, so it can switch between them mid-way.
+static bool alreadyHandled(uint32_t id, uint32_t seq) {
   struct Session {
     uint32_t id;
     uint32_t seq;
   };
   static Session sessions[6] = {};
   static uint8_t next = 0;
-  uint32_t id = sessionId();
   if (id == 0) return false;
-  uint32_t seq = strtoul(server.arg("n").c_str(), nullptr, 10);
   for (auto &session : sessions) {
     if (session.id != id) continue;
     if (seq <= session.seq) return true;
@@ -464,17 +614,17 @@ static constexpr unsigned long kHoldTimeoutMs = 4000;
 static uint32_t gHoldOwner = 0;
 static unsigned long gHoldSeenMs = 0;
 
-static void takeHold() {
-  if (sessionId() == gHoldOwner) return;
+static void takeHold(uint32_t session) {
+  if (session == gHoldOwner) return;
   if (anythingHeld()) releaseEverything();
-  gHoldOwner = sessionId();
+  gHoldOwner = session;
 }
 
-static void noteInput() {
-  if (sessionId() == gHoldOwner) gHoldSeenMs = millis();
+static void noteInput(uint32_t session) {
+  if (session == gHoldOwner) gHoldSeenMs = millis();
 }
 
-// Browsers send Origin on every POST. Other websites must not be able to type
+// Browsers send Origin on every POST and WebSocket. Other websites must not be able to type
 // into the host through a visitor's browser.
 static bool isCrossSite() {
   String origin = server.header("Origin");
@@ -494,8 +644,13 @@ static WebServer::THandlerFunction sameSite(void (*handler)()) {
 }
 
 static void handleRoot() {
-  server.sendHeader("Content-Encoding", "gzip");
   server.sendHeader("Cache-Control", "no-cache");
+  server.sendHeader("ETag", kWebUiEtag);
+  if (server.header("If-None-Match").indexOf(kWebUiEtag) >= 0) {
+    server.send(304);
+    return;
+  }
+  server.sendHeader("Content-Encoding", "gzip");
   server.send_P(200, "text/html; charset=utf-8",
                 reinterpret_cast<const char *>(kWebUiHtmlGz), kWebUiHtmlGzLen);
 }
@@ -532,12 +687,7 @@ static void handleStatus() {
   server.send(200, "application/json", json);
 }
 
-static void handleEv() {
-  if (alreadyHandled()) {
-    server.send(200, "text/plain", "OK");
-    return;
-  }
-  String body = server.arg("plain");
+static void runEvents(uint32_t session, const String &body) {
   int start = 0;
   while (start < static_cast<int>(body.length())) {
     int nl = body.indexOf('\n', start);
@@ -545,11 +695,11 @@ static void handleEv() {
     String line = body.substring(start, nl);
     line.trim();
     if (line.length() > 0) {
-      if (line.startsWith("KD ") || line.startsWith("MD ")) takeHold();
+      if (line.startsWith("KD ") || line.startsWith("MD ")) takeHold(session);
       // A phone that lost the hold must not let go of the new holder's keys
-      bool lateRelease = (line.startsWith("KU ") || line.startsWith("MU ")) && sessionId() != gHoldOwner;
+      bool lateRelease = (line.startsWith("KU ") || line.startsWith("MU ")) && session != gHoldOwner;
       if (line == "KR") {
-        if (sessionId() == gHoldOwner) releaseEverything();
+        if (session == gHoldOwner) releaseEverything();
       } else if (!lateRelease) {
         processEventLine(line);
       }
@@ -557,21 +707,60 @@ static void handleEv() {
     start = nl + 1;
     noteProgress();
   }
-  noteInput();
+  noteInput(session);
+}
+
+static void typeText(uint32_t session, const String &text, long holdMs) {
+  if (holdMs < 4) {
+    typeFast(text);
+  } else {
+    holdMs = min(holdMs, 60L);
+    for (char c : text) typeChar(c, holdMs, max(4L, holdMs - 2));
+  }
+  noteInput(session);
+}
+
+static void handleEv() {
+  uint32_t session = sessionId();
+  if (!alreadyHandled(session, sequenceNumber())) runEvents(session, server.arg("plain"));
   server.send(200, "text/plain", "OK");
 }
 
 static void handleType() {
-  if (!alreadyHandled()) {
-    String body = server.arg("plain");
-    int holdMs = server.hasArg("delay") ? constrain(server.arg("delay").toInt(), 4, 60) : 12;
-    int gapMs = max(4, holdMs - 2);
-    for (size_t i = 0; i < body.length(); i++) {
-      if (static_cast<uint8_t>(body[i]) < 0x80) typeChar(body[i], holdMs, gapMs);
-    }
-    noteInput();
+  uint32_t session = sessionId();
+  if (!alreadyHandled(session, sequenceNumber())) {
+    typeText(session, server.arg("plain"), server.hasArg("delay") ? server.arg("delay").toInt() : 12);
   }
   server.send(200, "text/plain", "OK");
+}
+
+static void handleSocket() {
+  String key = server.header("Sec-WebSocket-Key");
+  if (key.isEmpty() || sessionId() == 0) {
+    server.send(400, "text/plain", "Needs a WebSocket client and ?s=<session>");
+    return;
+  }
+  server.acceptSocket(key, sessionId());
+}
+
+// "<n>\n<event lines>" does what POST /api/ev does, "<n> <delay>\n<text>" what POST /api/type
+// does. Returns <n> once everything in the message has reached the host, or 0 if it made no sense.
+static uint32_t handleMessage(uint32_t session, const String &message) {
+  int nl = message.indexOf('\n');
+  if (nl < 0) return 0;
+  unsigned int seq = 0;
+  int holdMs = 0;
+  int fields = sscanf(message.substring(0, nl).c_str(), "%u %d", &seq, &holdMs);
+  if (fields < 1) return 0;
+  if (!alreadyHandled(session, seq)) {
+    String body = message.substring(nl + 1);
+    if (fields == 2) {
+      typeText(session, body, holdMs);
+    } else {
+      runEvents(session, body);
+    }
+  }
+  return seq;
 }
 
 static void handleJiggle() {
@@ -771,6 +960,8 @@ void setup() {
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/ev", HTTP_POST, sameSite(handleEv));
   server.on("/api/type", HTTP_POST, sameSite(handleType));
+  server.on("/api/ws", HTTP_GET, sameSite(handleSocket));
+  server.onMessage(handleMessage);
   server.on("/api/jiggle", HTTP_POST, sameSite(handleJiggle));
   server.on("/api/wifi", HTTP_POST, sameSite(handleWifi));
   server.on("/api/ap", HTTP_POST, sameSite(handleApConfig));
@@ -782,8 +973,8 @@ void setup() {
   server.on("/connecttest.txt", HTTP_GET, handleCaptive);
   server.onNotFound(handleCaptive);
 
-  static const char *kHeaders[] = {"Origin"};
-  server.collectHeaders(kHeaders, 1);
+  static const char *kHeaders[] = {"Origin", "If-None-Match", "Sec-WebSocket-Key"};
+  server.collectHeaders(kHeaders, 3);
   server.begin();
 
   noteProgress();

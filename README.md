@@ -74,14 +74,20 @@ pio run -e esp32s3-16mb -t upload
 - `POST /api/ev` — Newline-delimited HID commands:
   - `KD <hid_hex>` / `KU <hid_hex>` — Raw HID key down / up
   - `KP <mod_hex> <hid_hex>` — Atomic modifier + key tap
+  - `KC <ascii_hex>` — Types that exact character, whatever Shift or Caps Lock are doing on the host
+  - `CL 0|1` — Turns the host's Caps Lock off / on (needs a host that reports its Caps Lock light)
   - `CC <usage16_hex>` — Consumer Control tap (media / volume / brightness)
   - `MM <dx> <dy> <wheel> [pan]` — Relative mouse movement & scroll
   - `MC <btn>` / `MD <btn>` / `MU <btn>` — Mouse click / down / up (`1`=left, `2`=right, `4`=middle)
   - `KA` — Release all keys & mouse buttons
+  - `KR` — Release them only if this session (`?s=`) is the one holding
+  - `HB` — Heartbeat while something is held (see below)
+  - Optional query `?s=<session_hex>&n=<counter>`: a resend with the same `n` is ignored, so retries never type twice. Whatever that session holds is released 4 s after its last request, so send `HB` every second while holding. Only one session holds at a time: a new `KD` or `MD` from another one releases the first.
 - `POST /api/type?delay=12` — Types plain text body over USB HID
 - `POST /api/jiggle` — Form params `enabled=0|1`, `interval=5..300`
 - `POST /api/ota` — Multipart `.bin` firmware upload
 - `POST /api/bootloader` — Switches USB PHY to CDC/JTAG and reboots into ROM download mode
+- Browsers may only `POST` from the device's own page. Requests from another website get `403`; scripts that send no `Origin` header are unaffected.
 - **USB CDC Serial (`115200`):** Accepts `STATUS`, `RESET_WIFI`, and `BOOTLOADER`.
 
 ---

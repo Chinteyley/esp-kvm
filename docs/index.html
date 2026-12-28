@@ -23,8 +23,19 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eb4a12' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='3'/%3E%3Cpath d='M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16.5h10'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+  <!-- Loaded as print, then switched on, so a slow font host can't hold back first paint -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"></noscript>
+  <script>
+    // Runs before first paint: a saved theme must not flash the other one
+    try {
+      const saved = localStorage.getItem('espkvm_docs_theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+    } catch (_) {}
+    // Same check ESP Web Tools uses: Web Serial on desktop, WebUSB on Android Chrome
+    if ('serial' in navigator || 'usb' in navigator) document.documentElement.classList.add('can-flash');
+  </script>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module" onerror="document.documentElement.classList.add('flasher-failed')"></script>
   <style>
     /* ── Daylight Studio (Default: Warm Apple/Braun Hardware Catalog) ── */
     :root {
@@ -40,7 +51,7 @@
       --line-2: rgba(20,20,22,.17);
       --txt: #141416;
       --txt-2: #52525b;
-      --txt-3: #78756e;
+      --txt-3: #6b6861;
       --acc: #eb4a12;
       --acc-h: #d93f0b;
       --acc-soft: rgba(235,74,18,.10);
@@ -69,7 +80,7 @@
         --line-2: rgba(255,255,255,.15);
         --txt: #f4f4f6;
         --txt-2: #a1a1aa;
-        --txt-3: #71717a;
+        --txt-3: #8e8e98;
         --acc: #ff5a1f;
         --acc-h: #ff6e3a;
         --acc-soft: rgba(255,90,31,.15);
@@ -84,7 +95,9 @@
         --phone-rim: rgba(255,255,255,.22);
       }
     }
+    :root[data-theme="light"] { color-scheme: light; }
     :root[data-theme="dark"] {
+      color-scheme: dark;
       --bg: #0c0c0e;
       --bg-2: #111114;
       --surface: #141418;
@@ -96,7 +109,7 @@
       --line-2: rgba(255,255,255,.15);
       --txt: #f4f4f6;
       --txt-2: #a1a1aa;
-      --txt-3: #71717a;
+      --txt-3: #8e8e98;
       --acc: #ff5a1f;
       --acc-h: #ff6e3a;
       --acc-soft: rgba(255,90,31,.15);
@@ -497,13 +510,18 @@
     .flash-wrap { margin-top: 6px; }
     .flash-mobile { display: none; }
     @media (pointer: coarse) {
-      .flash-desktop { display: none; }
+      .flash-desktop { margin-bottom: 8px; }
+      :root:not(.can-flash) .flash-desktop { display: none; }
       .flash-mobile { display: flex; flex-direction: column; gap: 8px; }
     }
     .unsupported-msg {
       display: inline-flex; align-items: center; gap: 7px; padding: 10px 12px; border-radius: 10px;
       background: var(--acc-soft); border: 1px solid rgba(235,74,18,.28); color: var(--txt); font-size: 12.5px;
     }
+    /* Until the installer script defines the element, its slots all render at once */
+    esp-web-install-button:not(:defined) .unsupported-msg,
+    .flasher-failed esp-web-install-button,
+    :root:not(.flasher-failed) .flash-err { display: none; }
     details.help { margin-top: 8px; font-size: 12px; color: var(--txt-3); }
     details.help summary { cursor: pointer; font-weight: 600; color: var(--txt-2); }
     details.help p { margin-top: 6px; font-size: 12px; }
@@ -552,6 +570,7 @@
       .scen-btn { min-width: calc(50% - 4px); }
     }
     @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
       #dioramaDongle, #monitorScreenGroup, .wifi-arc { transition: none !important; }
     }
   </style>
@@ -1070,7 +1089,7 @@
       <div id="flash" class="rail-col">
         <div class="step-n mono">STEP 02</div>
         <h3>Flash from your browser</h3>
-        <p>Plug the board into desktop Chrome or Edge and install ESP·KVM in one click — no IDE or CLI needed.</p>
+        <p>Plug the board into a computer (Chrome, Edge, or Firefox) or an Android phone (Chrome) and install ESP·KVM in one click — no IDE or CLI needed.</p>
         <div class="flash-wrap">
           <div class="flash-desktop">
             <esp-web-install-button manifest="manifest.json">
@@ -1078,12 +1097,15 @@
                 <svg class="i sm"><use href="#i-zap"/></svg><span>Install ESP·KVM</span>
               </button>
               <span slot="unsupported" class="unsupported-msg">
-                <svg class="i sm"><use href="#i-info"/></svg>Open in desktop Chrome or Edge to flash over USB.
+                <svg class="i sm"><use href="#i-info"/></svg>Open in Chrome, Edge, or Firefox on a computer to flash over USB.
               </span>
               <span slot="not-allowed" class="unsupported-msg">
                 <svg class="i sm"><use href="#i-info"/></svg>Web Serial requires HTTPS.
               </span>
             </esp-web-install-button>
+            <span class="unsupported-msg flash-err" role="alert">
+              <svg class="i sm"><use href="#i-info"/></svg>The installer didn't load. Check your connection or content blocker, then reload.
+            </span>
           </div>
           <div class="flash-mobile">
             <button type="button" class="btn btn-acc" onclick="shareFlasher(this)">
@@ -1142,14 +1164,15 @@ function announce(msg) {
 }
 
 function cp(text, btn) {
-  if (!navigator.clipboard) return;
+  if (!navigator.clipboard || btn.dataset.copied) return;
   navigator.clipboard.writeText(text).then(() => {
     const w = btn.getBoundingClientRect().width;
     const old = btn.innerHTML;
     btn.style.minWidth = Math.ceil(w) + 'px';
+    btn.dataset.copied = '1';
     btn.textContent = 'Copied';
     announce('Copied ' + text);
-    setTimeout(() => { btn.innerHTML = old; btn.style.minWidth = ''; }, 1200);
+    setTimeout(() => { btn.innerHTML = old; btn.style.minWidth = ''; delete btn.dataset.copied; }, 1200);
   }).catch(() => {});
 }
 
@@ -1182,10 +1205,7 @@ function toggleTheme() {
   try { localStorage.setItem('espkvm_docs_theme', next); } catch (_) {}
   syncThemeBtn();
 }
-try {
-  const saved = localStorage.getItem('espkvm_docs_theme');
-  if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
-} catch (_) {}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeBtn);
 syncThemeBtn();
 
 // ── Playable Plug-In Diorama Engine ──
@@ -1208,11 +1228,12 @@ let winCmdOpen = false;
 let piIdx = 0;
 let seqTimers = [];
 
+// noDock: left out of the phone-width key strip, which holds four keys
 const SCEN_KEYS = {
   mac: [
     { label:'•••', action:() => macTypeChar() },
     { label:'⌫', action:() => macBackspace() },
-    { label:'Wake', action:() => { stage.classList.add('awake'); spStatus.textContent = 'Display awake'; } },
+    { label:'Wake', noDock:true, action:() => { stage.classList.add('awake'); spStatus.textContent = 'Display awake'; } },
     { label:'Reset', action:() => macReset() },
     { label:'↵ Unlock', cls:'ret span2', action:() => macUnlock() }
   ],
@@ -1221,18 +1242,18 @@ const SCEN_KEYS = {
     { label:'↓', action:() => biosMove(1) },
     { label:'F12', cls:'ret', action:() => biosTogglePopup(true) },
     { label:'Esc', action:() => biosTogglePopup(false) },
-    { label:'↵ Boot', cls:'ret span2', action:() => biosTogglePopup(true) }
+    { label:'↵ Boot', noDock:true, cls:'ret span2', action:() => biosTogglePopup(true) }
   ],
   win: [
     { label:'⇧+F10', cls:'ret span2', action:() => winToggleCmd(true) },
     { label:'Esc', action:() => winToggleCmd(false) },
-    { label:'Tab', action:() => { spStatus.textContent = 'Focus: Next button'; } },
+    { label:'Tab', noDock:true, action:() => { spStatus.textContent = 'Focus: Next button'; } },
     { label:'↵ Enter', cls:'ret span2', action:() => winToggleCmd(true) }
   ],
   pi: [
     { label:'ip -br a', cls:'span2', action:() => piRun('ip -br a', 'eth0 UP 192.168.1.88/24') },
     { label:'uptime', action:() => piRun('uptime', 'up 14 days, load 0.08') },
-    { label:'htop', action:() => piRun('free -h', 'Mem: 8.0Gi · 6.9Gi free') },
+    { label:'free -h', action:() => piRun('free -h', 'Mem: 8.0Gi · 6.9Gi free') },
     { label:'↵ Run', cls:'ret span2', action:() => piRun('systemctl status ssh', '● ssh.service active') }
   ]
 };
@@ -1247,18 +1268,25 @@ function renderPlayableKeys() {
     b.className = 'sp-k ' + (k.cls || '');
     b.id = 'spk-' + idx;
     b.textContent = k.label;
-    b.onclick = () => { blinkBoardOrange(); k.action(); };
+    b.onclick = () => pressKey(k);
     spKeys.appendChild(b);
 
-    if (idx === 0 || idx === 1 || idx === 3 || idx === list.length - 1) {
+    if (!k.noDock) {
       const m = document.createElement('button');
       m.type = 'button';
       m.className = 'sp-k ' + (k.cls && k.cls.includes('ret') ? 'ret' : '');
       m.textContent = k.label;
-      m.onclick = () => { blinkBoardOrange(); k.action(); };
+      m.onclick = () => pressKey(k);
       mobDock.appendChild(m);
     }
   });
+}
+
+function pressKey(k) {
+  // A tap during the intro takes over from the script, which would otherwise keep typing
+  if (seqTimers.length) { clearTimers(); showConnected(); macReset(); }
+  blinkBoardOrange();
+  k.action();
 }
 
 function setLed(color, haloOpacity) {
@@ -1342,6 +1370,12 @@ function piRun(cmd, out) {
 function clearTimers() { seqTimers.forEach(clearTimeout); seqTimers = []; }
 function later(ms, fn) { seqTimers.push(setTimeout(fn, ms)); }
 
+function showConnected() {
+  stage.classList.remove('recoil');
+  stage.classList.add('plugged', 'awake', 'led-green', 'wifi1', 'wifi2', 'wifi3');
+  setLed('#22c55e', 0.28);
+}
+
 function selectScenario(id, runIntro) {
   activeScen = id;
   document.querySelectorAll('.scen-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scen === id)));
@@ -1356,8 +1390,7 @@ function selectScenario(id, runIntro) {
     return;
   }
   clearTimers();
-  stage.classList.add('plugged', 'awake', 'led-green', 'wifi1', 'wifi2', 'wifi3');
-  setLed('#22c55e', 0.28);
+  showConnected();
   pill.classList.add('done');
 
   if (id === 'mac') {
@@ -1386,8 +1419,7 @@ function replaySequence() {
   pill.classList.remove('done');
 
   if (reducedMotion) {
-    stage.classList.add('plugged', 'awake', 'led-green', 'wifi1', 'wifi2', 'wifi3');
-    setLed('#22c55e', 0.28);
+    showConnected();
     macDots = '••••••••';
     macUnlock();
     return;
@@ -1437,6 +1469,7 @@ function replaySequence() {
     if (ret) { ret.classList.add('pressed'); setTimeout(() => ret.classList.remove('pressed'), 130); }
     blinkBoardOrange();
     macUnlock();
+    seqTimers = [];
   });
 }
 

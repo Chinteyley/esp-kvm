@@ -6,6 +6,7 @@ Also writes docs/app/index.html, the same page with web/demo.js in front, for th
 """
 
 import gzip
+import hashlib
 import re
 import subprocess
 import sys
@@ -55,6 +56,7 @@ def generate_web_ui(project_dir: Path) -> None:
         "",
         f"// Auto-generated from web/index.html ({len(raw_bytes)} bytes raw -> {len(gz)} bytes gzip)",
         f"static constexpr size_t kWebUiHtmlGzLen = {len(gz)};",
+        f'static constexpr char kWebUiEtag[] = "\\"{hashlib.sha256(raw_bytes).hexdigest()[:16]}\\"";',
         "static const uint8_t kWebUiHtmlGz[] PROGMEM = {",
     ]
     for i in range(0, len(gz), 16):

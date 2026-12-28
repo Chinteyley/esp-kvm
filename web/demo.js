@@ -43,6 +43,7 @@
     const answer = answers[String(path).split('?')[0]];
     return answer ? new Response(await answer(body)) : new Response(NO_BOARD, { status: 403 });
   };
+  window.WebSocket = undefined;  // the page then sends everything through fetch
   // Only the firmware update uses this
   window.XMLHttpRequest = class {
     upload = {};

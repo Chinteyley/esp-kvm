@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PLATFORMIO_VERSION: "6.2.0"
+
 # One group per ref, so a PR build and a main deploy never cancel each other
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,47 +23,76 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
+      # Node and Python come with the runner
       - name: Validate Web UI JavaScript, generated header, and release version
         run: python3 scripts/check_web_ui.py
 
-      - name: Cache PlatformIO
+      # git ls-tree lists names as well as contents, so a renamed file counts as a change.
+      # The version line stays out of the toolchain key, so a release still finds its toolchain.
+      - name: Name the caches
+        id: key
+        run: |
+          workflow=.github/workflows/build-and-pages.yml
+          echo "firmware=firmware-$(git ls-tree -r HEAD platformio.ini src include lib boards partitions scripts web/index.html $workflow | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+          echo "toolchain=toolchain-$( (python3 -V; grep -v ESP_KVM_VERSION platformio.ini; git ls-tree HEAD $workflow) | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+
+      # Same firmware sources, same firmware: website-only changes skip the build
+      - name: Reuse firmware
+        id: firmware
+        uses: actions/cache@v4
+        with:
+          path: firmware
+          key: ${{ steps.key.outputs.firmware }}
+
+      # PlatformIO, the compiler, and the already compiled framework
+      - name: Reuse toolchain
+        if: steps.firmware.outputs.cache-hit != 'true'
+        id: toolchain
         uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-          # platformio.ini holds the version, so every release changes the key
-          restore-keys: pio-${{ runner.os }}-
+          key: ${{ steps.key.outputs.toolchain }}
 
-      - name: Install PlatformIO
-        run: pip install platformio
+      - name: Install toolchain
+        if: steps.firmware.outputs.cache-hit != 'true' && steps.toolchain.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv ~/.platformio/penv
+          ~/.platformio/penv/bin/pip install -q "platformio==$PLATFORMIO_VERSION"
+          ~/.platformio/penv/bin/pio pkg install -e esp32s3-generic -e esp32s3-16mb
+          # Two thirds of the download is for other chips. The RISC-V compiler has to look installed, but only the ESP32-S3's low-power core uses it.
+          cd ~/.platformio/packages
+          rm -rf framework-arduinoespressif32/tools/sdk/{esp32,esp32s2,esp32c3} framework-arduinoespressif32/tools/ide-debug ../.cache
+          find toolchain-riscv32-esp -mindepth 1 -maxdepth 1 ! -name .piopm ! -name package.json -exec rm -rf {} +
 
-      - name: Build universal ESP32-S3 firmware (4MB merged)
-        run: pio run -e esp32s3-generic
-
-      - name: Build 16MB OPI-PSRAM ESP32-S3 firmware
-        run: pio run -e esp32s3-16mb
+      # Universal image (4MB, merged) and 16MB OPI-PSRAM image, side by side
+      - name: Build firmware
+        if: steps.firmware.outputs.cache-hit != 'true'
+        run: |
+          build() {
+            PLATFORMIO_BUILD_DIR=".pio/$1" PLATFORMIO_BUILD_CACHE_DIR="$HOME/.platformio/build-cache/$1" \
+              ~/.platformio/penv/bin/pio run -e "$1" > "$1.log" 2>&1
+          }
+          build esp32s3-generic & generic=$!
+          build esp32s3-16mb & large=$!
+          failed=0
+          wait $generic || failed=1
+          wait $large || failed=1
+          cat esp32s3-generic.log esp32s3-16mb.log
+          [ $failed = 0 ]
+          mkdir -p firmware/esp32s3-generic firmware/esp32s3-16mb
+          cp .pio/esp32s3-generic/esp32s3-generic/firmware{,-merged}.bin firmware/esp32s3-generic/
+          cp .pio/esp32s3-16mb/esp32s3-16mb/firmware.bin firmware/esp32s3-16mb/
 
       - name: Stage Web Flasher assets
         run: |
           mkdir -p docs/firmware
-          cp .pio/build/esp32s3-generic/firmware-merged.bin docs/firmware/esp-kvm-esp32s3-merged.bin
+          cp firmware/esp32s3-generic/firmware-merged.bin docs/firmware/esp-kvm-esp32s3-merged.bin
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
           name: esp-kvm-firmware
-          path: |
-            .pio/build/esp32s3-generic/firmware.bin
-            .pio/build/esp32s3-generic/firmware-merged.bin
-            .pio/build/esp32s3-16mb/firmware.bin
+          path: firmware
 
       - name: Upload GitHub Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -82,3 +114,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          reporting_interval: 1000

@@ -52,4 +52,6 @@ def build_merged_bin(source, target, env):
     print(f"[merge_bin] Ready: {merged} ({os.path.getsize(merged)} bytes)")
 
 
+# A firmware.bin copied from the build cache would skip the step below
+env.NoCache(env.File("$BUILD_DIR/${PROGNAME}.bin"))
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", build_merged_bin)

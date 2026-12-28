@@ -548,7 +548,11 @@ static void handleEv() {
       if (line.startsWith("KD ") || line.startsWith("MD ")) takeHold();
       // A phone that lost the hold must not let go of the new holder's keys
       bool lateRelease = (line.startsWith("KU ") || line.startsWith("MU ")) && sessionId() != gHoldOwner;
-      if (!lateRelease) processEventLine(line);
+      if (line == "KR") {
+        if (sessionId() == gHoldOwner) releaseEverything();
+      } else if (!lateRelease) {
+        processEventLine(line);
+      }
     }
     start = nl + 1;
     noteProgress();

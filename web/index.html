@@ -1611,6 +1611,7 @@ const RECIPES = [
 let hidQueue = [];
 let hidBusy = false;
 let hidSeq = 0;
+let hidDrops = 0;  // goes up when the queue is thrown away, so work already under way knows to stop
 const HID_SESSION = (1 + Math.floor(Math.random() * 0xFFFFFFFE)).toString(16);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -1653,8 +1654,15 @@ function enqueueJob(job) {
   });
 }
 const enqueueType = (text, delayMs) => enqueueJob({ t:'type', text, delayMs });
+// Queues all of `text` at once, in requests short enough not to hold up the device
+function enqueueText(text, delayMs) {
+  const parts = [];
+  for (let i = 0; i < text.length; i += TYPE_STEP) parts.push(enqueueType(text.slice(i, i + TYPE_STEP), delayMs));
+  return Promise.all(parts);
+}
 
 async function sendJob(job) {
+  const drops = hidDrops;
   const tag = 's=' + HID_SESSION + '&n=' + (++hidSeq);
   const isType = job.t === 'type';
   const path = isType ? '/api/type?delay=' + job.delayMs + '&' + tag : '/api/ev?' + tag;
@@ -1666,17 +1674,19 @@ async function sendJob(job) {
       if (r.ok) return;
       throw new Error('HTTP ' + r.status);
     } catch (e) {
-      if (performance.now() >= giveUpAt) throw e;
+      if (drops !== hidDrops || performance.now() >= giveUpAt) throw e;
       await sleep(100 * attempt);
+      if (drops !== hidDrops) throw e;
     }
   }
 }
 
-// The link stayed down past the retries. Stale keystrokes must not land later, and
-// the host may still see keys held, so the next thing it gets is a full release.
-function dropQueue(err) {
+// The link stayed down past the retries, or Release All. Stale keystrokes must not land
+// later, and the host may still see keys held, so the next thing it gets is a release.
+function dropQueue(err, release) {
   const lost = hidQueue;
-  hidQueue = [{ t:'ev', lines:['KA'] }];
+  hidDrops++;
+  hidQueue = [{ t:'ev', lines:[release] }];
   lost.forEach(job => { if (job.reject) job.reject(err); });
   forgetHeld();
 }
@@ -1688,6 +1698,7 @@ async function drainQueue() {
   while (hidQueue.length > 0) {
     const job = hidQueue.shift();
     const t0 = performance.now();
+    const drops = hidDrops;
     try {
       await sendJob(job);
       if (job.resolve) job.resolve();
@@ -1696,7 +1707,8 @@ async function drainQueue() {
       lc.textContent = Math.round(performance.now() - t0) + 'ms';
     } catch (e) {
       if (job.reject) job.reject(e);
-      dropQueue(e);
+      if (drops !== hidDrops) continue;  // Release All already replaced the queue
+      dropQueue(e, 'KR');
       break;
     }
   }
@@ -1858,7 +1870,7 @@ function forgetHeld() {
 
 function sendReleaseAllSilent() {
   forgetHeld();
-  enqueueEv('KA');
+  enqueueEv('KR');
 }
 
 function releaseAll() {
@@ -1866,7 +1878,7 @@ function releaseAll() {
   stopSpam();
   syncModButtons();
   typeAbort = macroAbort = true;
-  dropQueue(new Error('Released'));
+  dropQueue(new Error('Released'), 'KA');
   drainQueue();
   toast('Released all keys & mouse');
 }
@@ -2111,12 +2123,12 @@ function sendCaptureText(done) {
   pushEcho(added);
   const chars = Array.from(added);
   if (chars.length > 32) {
-    for (let i = 0; i < added.length; i += TYPE_STEP) enqueueType(added.slice(i, i + TYPE_STEP), typeDelay).catch(() => {});
+    enqueueText(added, typeDelay).catch(() => {});
   } else if (chars.length === 1 && (armedMods | lockedMods) && usKeyFor(added)) {
     const [mod, hid] = usKeyFor(added);
     tap(hid <= 0x1D ? 0 : mod, hid, added);
   } else {
-    chars.forEach(ch => { if (ch === '\n' || usKeyFor(ch)) sendChar(ch); });
+    chars.forEach(ch => { if (ch === '\n' || ch === '\t' || usKeyFor(ch)) sendChar(ch); });
     showLastKey(chars.length === 1 ? 'Key sent' : ('Typed ' + chars.length + ' chars'));
   }
 }
@@ -3038,24 +3050,27 @@ async function unlockHost() {
   enqueueEv('WAKE');
   if (!isMac()) enqueueEv('KP 1 0');
   showLastKey('Unlocking…');
+  const drops = hidDrops;
   await sleep(lastStatus && lastStatus.usbSuspended ? 1600 : 800);
   try {
-    await enqueueType(pw + '\n', 14);
+    if (drops !== hidDrops) throw new Error('Released');
+    await enqueueText(pw + '\n', 14);
     toast('Password typed + Return');
   } catch (_) {
-    toast('Send failed — check the Wi-Fi link');
+    toast('Password not fully sent');
   }
 }
 
 async function openTerminal() {
+  const drops = hidDrops;
   if (isMac()) {
     tap(0x08, 0x2C, 'Spotlight');
     await sleep(450);
-    enqueueType('Terminal\n', 12).catch(() => {});
+    if (drops === hidDrops) enqueueType('Terminal\n', 12).catch(() => {});
   } else {
     tap(0x08, 0x15, 'Run');
     await sleep(550);
-    enqueueType('cmd\n', 12).catch(() => {});
+    if (drops === hidDrops) enqueueType('cmd\n', 12).catch(() => {});
   }
 }
 

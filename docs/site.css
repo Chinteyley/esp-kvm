@@ -60,7 +60,7 @@ html:not(.js) .needs-js, html:not(.has-live) .needs-live { display: none; }
 .frame img { object-fit: cover; }
 .frame canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .frame canvas { filter: url(#film-monitor-night); }
-.frame canvas + canvas { border-radius: 57px; filter: url(#film-phone-night); }
+.frame canvas + canvas { border-radius: 73px; filter: url(#film-phone-night); }
 [data-theme="light"] .frame canvas { filter: url(#film-monitor-day); }
 [data-theme="light"] .frame canvas + canvas { filter: url(#film-phone-day); }
 .live { opacity: 0; transition: opacity 600ms ease; }

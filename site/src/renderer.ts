@@ -253,7 +253,7 @@ export async function createRenderer(
         globals: pass ? mirrored : main,
         screen: {
           corners: set.screens[which].map((c) => [...c, 1]),
-          look: which === "monitor" ? [0.004, 1.6, -0.6, 0] : [0.045, 9 / 19.5, -0.6, 1],
+          look: which === "monitor" ? [0.004, 1.6, -0.6, 0] : [0.058, 9 / 19.5, -0.6, 1],
         },
         picture: screens[which].texture,
         fine,

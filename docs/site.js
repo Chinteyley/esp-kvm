@@ -521,27 +521,27 @@ function drawPhone() {
   const wide = pg.measureText(echo).width;
   text(pg, echo || 'Type here', wide > 480 ? 541 : 48, 252, 68, echo ? '#eef5f9' : '#b3c4cf', { weight: 600, align: wide > 480 ? 'right' : 'left' });
   pg.restore();
-  rect(pg, 24, 346, 537, 380, lit.has('pad') ? '#34495a' : '#1f2e3a', 16);
-  pg.beginPath(); pg.arc(44 + (pc.x / 1280) * 497, 366 + (pc.y / 800) * 340, 26, 0, 7);
+  rect(pg, 24, 346, 537, 328, lit.has('pad') ? '#34495a' : '#1f2e3a', 16);
+  pg.beginPath(); pg.arc(44 + (pc.x / 1280) * 497, 366 + (pc.y / 800) * 288, 26, 0, 7);
   pg.fillStyle = lit.has('pad') ? '#4fd0ee' : '#7890a0'; pg.fill();
 
-  const cap = (name, label, x, y, w, h = 88) => {
+  const cap = (name, label, x, y, w) => {
     const on = lit.has(name);
-    rect(pg, x + 3, y + (on ? 5 : 0), w - 6, h - 8, on ? '#4fd0ee' : '#2a3c4a', 9);
-    text(pg, label, x + w / 2, y + h / 2 - 2 + (on ? 5 : 0), label.length > 1 ? 26 : 38, on ? '#04222b' : '#eef5f9', { weight: 600, align: 'center' });
+    rect(pg, x + 3, y + (on ? 5 : 0), w - 6, 80, on ? '#4fd0ee' : '#2a3c4a', 9);
+    text(pg, label, x + w / 2, y + 42 + (on ? 5 : 0), label.length > 1 ? 26 : 38, on ? '#04222b' : '#eef5f9', { weight: 600, align: 'center' });
   };
   let x = 20;
   for (const [name, w] of [['Esc', 78], ['Tab', 78], ['Left', 78], ['Up', 78], ['Down', 78], ['Right', 78], ['F10', 77]]) {
-    cap(name, { Left: '←', Up: '↑', Down: '↓', Right: '→' }[name] || name, x, 746, w); x += w;
+    cap(name, { Left: '←', Up: '↑', Down: '↓', Right: '→' }[name] || name, x, 694, w); x += w;
   }
   ROWS.forEach((row, r) => {
     const w = 54.5, start = (585 - row.length * w) / 2;
-    [...row].forEach((ch, i) => cap(ch, ch, start + i * w, 842 + r * 92, w));
+    [...row].forEach((ch, i) => cap(ch, ch, start + i * w, 790 + r * 92, w));
   });
-  cap('Backspace', 'Del', 490, 842 + 276, 75);
-  cap('Shift', 'Shift', 20, 842 + 276, 78);
-  cap('Space', 'space', 20, 842 + 368 - 40 + 28, 370, 56);
-  cap('Enter', 'Enter', 390, 842 + 368 - 40 + 28, 175, 56);
+  cap('Backspace', 'Del', 490, 790 + 276, 75);
+  cap('Shift', 'Shift', 20, 790 + 276, 78);
+  cap('Space', 'space', 20, 790 + 368, 370);
+  cap('Enter', 'Enter', 390, 790 + 368, 175);
 }
 
 // How the board's control page is open: 'beside' the 3D monitor, 'over' the page, or null

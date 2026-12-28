@@ -1,0 +1,22 @@
+{
+  "name": "esp-kvm-scene",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "stills": "bun scripts/stills.ts",
+    "build": "tsc && bun scripts/pack.ts && vite build",
+    "check": "tsc && bun test tests && sh scripts/check-shaders.sh"
+  },
+  "dependencies": {
+    "vgpu": "0.7.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@vgpu/wgsl": "0.7.1",
+    "@webgpu/types": "^0.1.74",
+    "meshoptimizer": "^1.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

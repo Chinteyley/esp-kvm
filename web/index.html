@@ -1938,6 +1938,8 @@ let fullHeight = 0, fullWidth = 0;
 const accBar = document.getElementById('accBar');
 let accRaf = 0;
 
+// iOS moves focus on mousedown, even when pointerdown was cancelled, which closes the keyboard
+accBar.addEventListener('mousedown', (e) => e.preventDefault());
 accBar.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const b = e.target.closest('button');
@@ -1966,6 +1968,9 @@ function syncAccBar() {
     accBar.classList.toggle('show', !!open);
     if (!open) { accBar.style.transform = ''; document.documentElement.style.removeProperty('--vvh'); return; }
     document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+    // Only the live input is left on the page now. iOS can keep an old scroll position
+    // while it resizes, which leaves the bar floating too high.
+    if (window.scrollY) window.scrollTo(0, 0);
     const y = vv.offsetTop + vv.height - accBar.offsetHeight - 6;
     accBar.style.transform = 'translate3d(0,' + Math.round(y) + 'px,0)';
   });
@@ -1979,9 +1984,6 @@ capEl.addEventListener('focus', () => {
   capSurface.classList.add('live');
   renderHud();
   syncAccBar();
-  if (window.matchMedia('(pointer:coarse)').matches) {
-    setTimeout(() => capSurface.scrollIntoView({ block:'start' }), 60);
-  }
 });
 capEl.addEventListener('blur', () => {
   setTimeout(() => {

@@ -34,7 +34,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: firmware
-          key: firmware-${{ hashFiles('platformio.ini', 'src/**', 'web/**', 'partitions/**', 'scripts/**', '.github/workflows/build-and-pages.yml') }}
+          key: firmware-${{ hashFiles('platformio.ini', 'src/**', 'web/**', 'partitions/**', 'scripts/*.py', '.github/workflows/build-and-pages.yml') }}
 
       # The version line stays out of the key, so a release still finds its toolchain
       - name: Name the toolchain

@@ -11,7 +11,6 @@ permissions:
 
 env:
   PLATFORMIO_VERSION: "6.2.0"
-  PLATFORMIO_BUILD_CACHE_DIR: /home/runner/.platformio/build-cache
 
 # One group per ref, so a PR build and a main deploy never cancel each other
 concurrency:
@@ -28,19 +27,22 @@ jobs:
       - name: Validate Web UI JavaScript, generated header, and release version
         run: python3 scripts/check_web_ui.py
 
+      # git ls-tree lists names as well as contents, so a renamed file counts as a change.
+      # The version line stays out of the toolchain key, so a release still finds its toolchain.
+      - name: Name the caches
+        id: key
+        run: |
+          workflow=.github/workflows/build-and-pages.yml
+          echo "firmware=firmware-$(git ls-tree -r HEAD platformio.ini src include lib boards partitions scripts web/index.html $workflow | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+          echo "toolchain=toolchain-$( (python3 -V; grep -v ESP_KVM_VERSION platformio.ini; git ls-tree HEAD $workflow) | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+
       # Same firmware sources, same firmware: website-only changes skip the build
       - name: Reuse firmware
         id: firmware
         uses: actions/cache@v4
         with:
           path: firmware
-          key: firmware-${{ hashFiles('platformio.ini', 'src/**', 'web/**', 'partitions/**', 'scripts/*.py', '.github/workflows/build-and-pages.yml') }}
-
-      # The version line stays out of the key, so a release still finds its toolchain
-      - name: Name the toolchain
-        if: steps.firmware.outputs.cache-hit != 'true'
-        id: name
-        run: echo "key=toolchain-$PLATFORMIO_VERSION-$(python3 -V | tr -d ' ')-$(grep -v ESP_KVM_VERSION platformio.ini | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          key: ${{ steps.key.outputs.firmware }}
 
       # PlatformIO, the compiler, and the already compiled framework
       - name: Reuse toolchain
@@ -49,7 +51,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: ${{ steps.name.outputs.key }}
+          key: ${{ steps.key.outputs.toolchain }}
 
       - name: Install toolchain
         if: steps.firmware.outputs.cache-hit != 'true' && steps.toolchain.outputs.cache-hit != 'true'
@@ -67,7 +69,8 @@ jobs:
         if: steps.firmware.outputs.cache-hit != 'true'
         run: |
           build() {
-            PLATFORMIO_BUILD_DIR=".pio/$1" ~/.platformio/penv/bin/pio run -e "$1" > "$1.log" 2>&1
+            PLATFORMIO_BUILD_DIR=".pio/$1" PLATFORMIO_BUILD_CACHE_DIR="$HOME/.platformio/build-cache/$1" \
+              ~/.platformio/penv/bin/pio run -e "$1" > "$1.log" 2>&1
           }
           build esp32s3-generic & generic=$!
           build esp32s3-16mb & large=$!
